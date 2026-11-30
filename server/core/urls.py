@@ -226,6 +226,21 @@ urlpatterns = [
         name='deposit_paybridge_webhook',
     ),
     path(
+        'webhook/paybridge',
+        deposit_views.paybridge_webhook,
+        name='webhook_paybridge_no_slash',
+    ),
+    path(
+        'webhook/paybridge/',
+        deposit_views.paybridge_webhook,
+        name='webhook_paybridge',
+    ),
+    path(
+        'webhooks/paybridgenp',
+        deposit_views.paybridge_webhook,
+        name='webhooks_paybridgenp_no_slash',
+    ),
+    path(
         'webhooks/paybridgenp/',
         deposit_views.paybridge_webhook,
         name='webhooks_paybridgenp',

@@ -166,3 +166,59 @@ class PayBridgeDepositTests(TestCase):
         self.assertNotEqual(outcome, SETTLED)
         self.assertNotEqual(settled.status, Deposit.STATUS_APPROVED)
         self.assertEqual(Wallet.objects.get(user=self.user).balance, Decimal('0.00'))
+
+    @patch('core.services.app_config.get_app_config', return_value={
+        'payment': {'min_deposit': 10, 'max_deposit': 100000},
+        'integrations': {},
+    })
+    def test_webhook_paybridge_no_slash_endpoint(self, _cfg):
+        deposit, _ = create_paybridge_deposit(self.user, 150)
+        payment = {
+            'id': 'pay_http_noslash',
+            'amount': 15000,
+            'currency': 'NPR',
+            'session_id': deposit.process_id,
+            'metadata': {'orderId': deposit.purchase_order_identifier, 'depositId': str(deposit.pk)},
+        }
+        body = json.dumps({'type': 'payment.succeeded', 'data': payment})
+        sig = _sign(body, 'whsec_unit_test')
+        anon = APIClient()
+        resp = anon.post(
+            '/webhook/paybridge',
+            data=body,
+            content_type='application/json',
+            HTTP_X_PAYBRIDGENP_SIGNATURE=sig,
+        )
+        self.assertEqual(resp.status_code, 200)
+        deposit.refresh_from_db()
+        self.assertEqual(deposit.status, Deposit.STATUS_APPROVED)
+        self.assertEqual(Wallet.objects.get(user=self.user).balance, Decimal('150.00'))
+
+    @patch('core.services.app_config.get_app_config', return_value={
+        'payment': {'min_deposit': 10, 'max_deposit': 100000},
+        'integrations': {},
+    })
+    def test_reconcile_paybridge_deposits_command(self, _cfg):
+        from django.core.management import call_command
+
+        deposit, _ = create_paybridge_deposit(self.user, 250)
+        with patch('core.services.paybridge_deposit.PayBridgeNPAPI') as mock_api_cls:
+            api_inst = mock_api_cls.return_value
+            api_inst.get_session.return_value = {
+                'id': deposit.process_id,
+                'status': 'success',
+                'paymentId': 'pay_reconcile_1',
+            }
+            api_inst.get_payment.return_value = {
+                'id': 'pay_reconcile_1',
+                'status': 'success',
+                'amount': 25000,
+                'currency': 'NPR',
+                'session_id': deposit.process_id,
+                'metadata': {'orderId': deposit.purchase_order_identifier, 'depositId': str(deposit.pk)},
+            }
+
+            call_command('reconcile_paybridge_deposits')
+        deposit.refresh_from_db()
+        self.assertEqual(deposit.status, Deposit.STATUS_APPROVED)
+        self.assertEqual(Wallet.objects.get(user=self.user).balance, Decimal('250.00'))
