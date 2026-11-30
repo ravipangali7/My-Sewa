@@ -225,7 +225,7 @@ export function AdminApiUserDetailPage() {
   const isGgr = Boolean(u?.is_ggr_user || u?.is_ggr);
   const isPayin = Boolean(u?.can_api_payin);
   const isPayout = Boolean(u?.can_api_payout ?? u?.can_fund_transfer);
-  const isSuper = Boolean(currentUser?.is_superuser);
+  const isSuper = Boolean(authUser?.is_superuser);
 
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [adjustType, setAdjustType] = useState<"credit" | "debit">("credit");
