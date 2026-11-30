@@ -32,8 +32,6 @@ export function MerchantSidebar() {
     select: (s) => (s.location.search as Record<string, unknown>)?.tab as string | undefined,
   });
 
-  const isGgrEnabled = Boolean(user?.is_ggr_user || user?.is_ggr);
-
   const displayName =
     (user?.business_name || "").trim() ||
     (user?.nickname || "").trim() ||
@@ -52,9 +50,7 @@ export function MerchantSidebar() {
     isLock?: boolean,
   ) => {
     const active =
-      to === "/app/ggr"
-        ? pathname === "/app/ggr"
-        : pathname === "/app" && (!searchTab ? tabId === "overview" : searchTab === tabId);
+      pathname === "/app" && (!searchTab ? tabId === "overview" : searchTab === tabId);
     const Icon = icon;
 
     return (
@@ -122,15 +118,6 @@ export function MerchantSidebar() {
           </div>
           {navItem("overview", "Overview & Telemetry", Activity, "/app", { tab: "overview" }, "LIVE")}
           {navItem("payment-api", "Payment API", CreditCard, "/app", { tab: "payment-api" }, "PROD")}
-          {navItem(
-            "ggr",
-            "GGR Gaming",
-            Coins,
-            "/app/ggr",
-            undefined,
-            isGgrEnabled ? "ACTIVE" : undefined,
-            !isGgrEnabled,
-          )}
           {navItem("bank-accounts", "Payout Accounts", Landmark, "/app", { tab: "bank-accounts" })}
           {navItem("ledger", "Transaction Ledger", History, "/app", { tab: "ledger" })}
         </div>

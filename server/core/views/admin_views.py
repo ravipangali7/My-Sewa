@@ -297,7 +297,7 @@ def _normal_transfers_qs():
 
 def _normal_users_qs(qs=None):
     base = qs if qs is not None else User.objects.all()
-    return base.exclude(Q(is_api_user=True) | Q(is_ggr_user=True) | Q(can_api_payin=True))
+    return base.exclude(Q(is_api_user=True) | Q(can_api_payin=True))
 
 
 @api_view(['GET'])
@@ -369,7 +369,7 @@ def admin_reports(request):
     )
 
     wallet_float = Wallet.objects.exclude(
-        Q(user__is_api_user=True) | Q(user__is_ggr_user=True) | Q(user__can_api_payin=True)
+        Q(user__is_api_user=True) | Q(user__can_api_payin=True)
     ).aggregate(total=Sum('balance'))['total'] or Decimal('0.00')
 
     # Daily volume series (successful amounts)
@@ -537,7 +537,7 @@ def admin_dashboard(request):
 
     total_users = _normal_users_qs().count()
     wallet_float = Wallet.objects.exclude(
-        Q(user__is_api_user=True) | Q(user__is_ggr_user=True) | Q(user__can_api_payin=True)
+        Q(user__is_api_user=True) | Q(user__can_api_payin=True)
     ).aggregate(total=Sum('balance'))['total'] or Decimal('0.00')
     pending_count = _normal_deposits_qs().filter(status='pending').count()
     topups_today = TopupTransaction.objects.filter(created_at__date=today).count()
@@ -1153,7 +1153,7 @@ def admin_user_report(request, user_id):
 @permission_classes([IsAuthenticated, IsStaffUser])
 def admin_list_wallets(request):
     wallets = Wallet.objects.select_related('user').exclude(
-        Q(user__is_api_user=True) | Q(user__is_ggr_user=True) | Q(user__can_api_payin=True)
+        Q(user__is_api_user=True) | Q(user__can_api_payin=True)
     ).order_by('-updated_at')
     q = (request.query_params.get('q') or '').strip()
     start, end = _parse_date_range(request)

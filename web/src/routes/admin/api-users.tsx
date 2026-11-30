@@ -70,7 +70,7 @@ export const Route = createFileRoute("/admin/api-users")({
   component: AdminApiUsersPage,
 });
 
-type ServiceFilter = "all" | "ggr" | "payin" | "payout";
+type ServiceFilter = "all" | "payin" | "payout";
 
 export function AdminApiUsersPage() {
   const { user } = useAuth();
@@ -260,7 +260,6 @@ export function AdminApiUsersPage() {
 
   const filteredItems = useMemo(() => {
     if (serviceFilter === "all") return items;
-    if (serviceFilter === "ggr") return items.filter((u) => u.is_ggr_user || u.is_ggr);
     if (serviceFilter === "payin") return items.filter((u) => u.can_api_payin);
     if (serviceFilter === "payout") return items.filter((u) => u.can_api_payout ?? u.can_fund_transfer);
     return items;
@@ -269,7 +268,6 @@ export function AdminApiUsersPage() {
   const stats = query.data?.stats ?? {
     total: items.length,
     enabled: items.filter((u) => u.is_api_user).length,
-    ggr_count: items.filter((u) => u.is_ggr_user).length,
     payin_count: items.filter((u) => u.can_api_payin).length,
     payout_count: items.filter((u) => u.can_api_payout ?? u.can_fund_transfer).length,
   };
@@ -277,24 +275,16 @@ export function AdminApiUsersPage() {
   return (
     <AdminShell
       title="Developer API (API Partners)"
-      description="Manage API Partners, service controls (GGR Gaming, Pay In, Pay Out), credentials, and Business KYC documentation."
+      description="Manage API Partners, service controls (Pay In, Pay Out), credentials, and Business KYC documentation."
       dense
     >
       {/* Metric Strip */}
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
         <div className="rounded-md border border-slate-200 bg-white p-3 shadow-2xs">
           <p className="text-[11px] font-medium text-slate-500">API Partners</p>
           <div className="flex items-center justify-between mt-1">
             <span className="text-xl font-bold tracking-tight text-slate-900">{stats.total}</span>
             <Building className="h-4 w-4 text-slate-400" />
-          </div>
-        </div>
-
-        <div className="rounded-md border border-slate-200 bg-white p-3 shadow-2xs">
-          <p className="text-[11px] font-medium text-slate-500">GGR Gaming Active</p>
-          <div className="flex items-center justify-between mt-1">
-            <span className="text-xl font-bold tracking-tight text-amber-700">{stats.ggr_count ?? 0}</span>
-            <Gamepad2 className="h-4 w-4 text-amber-500" />
           </div>
         </div>
 
@@ -332,7 +322,6 @@ export function AdminApiUsersPage() {
             {(
               [
                 { id: "all", label: "All" },
-                { id: "ggr", label: "GGR Gaming" },
                 { id: "payin", label: "Pay In" },
                 { id: "payout", label: "Pay Out" },
               ] as const
@@ -416,7 +405,7 @@ export function AdminApiUsersPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Partner / Business</TableHead>
-                <TableHead>Active Services (GGR, Pay In, Pay Out)</TableHead>
+                <TableHead>Active Services (Pay In, Pay Out)</TableHead>
                 <TableHead>Cut Charges (Dep / Wth)</TableHead>
                 <TableHead>Business KYC & Documents</TableHead>
                 <TableHead>API Key</TableHead>
@@ -447,27 +436,6 @@ export function AdminApiUsersPage() {
                     {/* Services Column */}
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {/* GGR Service */}
-                        <button
-                          type="button"
-                          disabled={isPureShareholder || toggleServiceMutation.isPending}
-                          onClick={() =>
-                            toggleServiceMutation.mutate({
-                              id: u.id,
-                              payload: { is_ggr_user: !isGgr },
-                            })
-                          }
-                          title={isGgr ? "Disable GGR Gaming Service" : "Enable GGR Gaming Service"}
-                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs text-[10px] font-bold border transition-colors cursor-pointer ${
-                            isGgr
-                              ? "bg-amber-50 text-amber-800 border-amber-300"
-                              : "bg-slate-100 text-slate-400 border-slate-200"
-                          }`}
-                        >
-                          <Gamepad2 className="h-3 w-3" />
-                          GGR
-                        </button>
-
                         {/* Pay In Service */}
                         <button
                           type="button"
@@ -745,14 +713,6 @@ export function AdminApiUsersPage() {
                   onChange={(e) => setCreateForm((f) => ({ ...f, can_api_payout: e.target.checked }))}
                 />
                 Pay Out (Withdraw)
-              </label>
-              <label className="flex items-center gap-1.5 text-xs">
-                <input
-                  type="checkbox"
-                  checked={createForm.is_ggr_user}
-                  onChange={(e) => setCreateForm((f) => ({ ...f, is_ggr_user: e.target.checked }))}
-                />
-                GGR Gaming
               </label>
             </div>
           </div>

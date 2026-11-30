@@ -317,27 +317,9 @@ export function AdminApiUserDetailPage() {
               </div>
             </div>
 
-            {/* 3 Core Services Controls */}
-            <div className="grid gap-3 sm:grid-cols-3">
-              {/* Service 1: GGR Gaming */}
-              <div className="flex items-center justify-between rounded-md border border-amber-200 bg-amber-50/40 p-3">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-1.5 font-bold text-xs text-slate-900">
-                    <Gamepad2 className="h-4 w-4 text-amber-600" />
-                    <span>GGR Gaming Coin</span>
-                  </div>
-                  <p className="text-[11px] text-slate-500">Gameplay bets, wins, and 10% monthly profit cut.</p>
-                </div>
-                <Switch
-                  checked={isGgr}
-                  disabled={isPureShareholder || updateMutation.isPending}
-                  onCheckedChange={(checked) =>
-                    updateMutation.mutate({ is_ggr_user: checked } as any)
-                  }
-                />
-              </div>
-
-              {/* Service 2: Pay In API */}
+            {/* Core Services Controls */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {/* Service 1: Pay In API */}
               <div className="flex items-center justify-between rounded-md border border-blue-200 bg-blue-50/40 p-3">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-1.5 font-bold text-xs text-slate-900">
@@ -880,9 +862,6 @@ export function AdminApiUserDetailPage() {
                 </TabsTrigger>
                 <TabsTrigger value="payout" className="text-xs h-7 px-3 rounded-xs font-semibold">
                   Pay Out Logs ({(logsQuery.data?.items ?? []).length})
-                </TabsTrigger>
-                <TabsTrigger value="ggr" className="text-xs h-7 px-3 rounded-xs font-semibold">
-                  GGR Coin Activity ({(logsQuery.data?.ggr_items ?? []).length})
                 </TabsTrigger>
               </TabsList>
 

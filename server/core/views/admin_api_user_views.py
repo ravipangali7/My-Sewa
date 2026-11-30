@@ -136,7 +136,6 @@ def admin_list_api_users(request):
         'stats': {
             'total': all_partners.count(),
             'enabled': all_partners.filter(is_api_user=True).count(),
-            'ggr_count': all_partners.filter(is_ggr_user=True).count(),
             'payin_count': all_partners.filter(can_api_payin=True).count(),
             'payout_count': all_partners.filter(can_api_payout=True).count(),
         },
@@ -686,19 +685,7 @@ def admin_api_user_logs(request, user_id):
             }
             for row in payin_logs
         ],
-        'ggr_items': [
-            {
-                'id': row.id,
-                'txn_type': row.txn_type,
-                'txn_type_label': row.get_txn_type_display(),
-                'amount': str(row.amount),
-                'balance_after': str(row.balance_after),
-                'reference': row.reference,
-                'notes': row.notes,
-                'created_at': row.created_at.isoformat(),
-            }
-            for row in ggr_logs
-        ],
+        'ggr_items': [],
         'transfers': [
             {
                 'id': row.id,

@@ -75,11 +75,6 @@ function renderRoleBadge(u: AdminUser) {
             API
           </span>
         )}
-        {(u.is_ggr_user || u.is_ggr) && (
-          <span className="rounded bg-emerald-50 border border-emerald-200 px-1 py-0.2 text-[9px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800">
-            GGR
-          </span>
-        )}
       </div>
     </div>
   );

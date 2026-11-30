@@ -31,7 +31,7 @@ User = get_user_model()
 
 def _api_partners_qs():
     return User.objects.filter(
-        Q(is_api_user=True) | Q(is_ggr_user=True) | Q(can_api_payin=True)
+        Q(is_api_user=True) | Q(can_api_payin=True)
     )
 
 

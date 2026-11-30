@@ -49,7 +49,6 @@ import { Route as AppCommunityElectricityRouteImport } from './routes/app/commun
 import { Route as AppDataTopupRouteImport } from './routes/app/data-topup'
 import { Route as AppDeveloperRouteImport } from './routes/app/developer'
 import { Route as AppElectricityRouteImport } from './routes/app/electricity'
-import { Route as AppGgrRouteImport } from './routes/app/ggr'
 import { Route as AppHistoryRouteImport } from './routes/app/history'
 import { Route as AppInternetRouteImport } from './routes/app/internet'
 import { Route as AppLoadRouteImport } from './routes/app/load'
@@ -300,11 +299,6 @@ const AppDeveloperRoute = AppDeveloperRouteImport.update({
 const AppElectricityRoute = AppElectricityRouteImport.update({
   id: '/app/electricity',
   path: '/app/electricity',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppGgrRoute = AppGgrRouteImport.update({
-  id: '/app/ggr',
-  path: '/app/ggr',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppHistoryRoute = AppHistoryRouteImport.update({
@@ -603,7 +597,6 @@ export interface FileRoutesByFullPath {
   '/app/data-topup': typeof AppDataTopupRoute
   '/app/developer': typeof AppDeveloperRoute
   '/app/electricity': typeof AppElectricityRoute
-  '/app/ggr': typeof AppGgrRoute
   '/app/history': typeof AppHistoryRoute
   '/app/internet': typeof AppInternetRoute
   '/app/load': typeof AppLoadRoute
@@ -696,7 +689,6 @@ export interface FileRoutesByTo {
   '/app/data-topup': typeof AppDataTopupRoute
   '/app/developer': typeof AppDeveloperRoute
   '/app/electricity': typeof AppElectricityRoute
-  '/app/ggr': typeof AppGgrRoute
   '/app/history': typeof AppHistoryRoute
   '/app/internet': typeof AppInternetRoute
   '/app/load': typeof AppLoadRoute
@@ -790,7 +782,6 @@ export interface FileRoutesById {
   '/app/data-topup': typeof AppDataTopupRoute
   '/app/developer': typeof AppDeveloperRoute
   '/app/electricity': typeof AppElectricityRoute
-  '/app/ggr': typeof AppGgrRoute
   '/app/history': typeof AppHistoryRoute
   '/app/internet': typeof AppInternetRoute
   '/app/load': typeof AppLoadRoute
@@ -885,7 +876,6 @@ export interface FileRouteTypes {
     | '/app/data-topup'
     | '/app/developer'
     | '/app/electricity'
-    | '/app/ggr'
     | '/app/history'
     | '/app/internet'
     | '/app/load'
@@ -978,7 +968,6 @@ export interface FileRouteTypes {
     | '/app/data-topup'
     | '/app/developer'
     | '/app/electricity'
-    | '/app/ggr'
     | '/app/history'
     | '/app/internet'
     | '/app/load'
@@ -1071,7 +1060,6 @@ export interface FileRouteTypes {
     | '/app/data-topup'
     | '/app/developer'
     | '/app/electricity'
-    | '/app/ggr'
     | '/app/history'
     | '/app/internet'
     | '/app/load'
@@ -1165,7 +1153,6 @@ export interface RootRouteChildren {
   AppDataTopupRoute: typeof AppDataTopupRoute
   AppDeveloperRoute: typeof AppDeveloperRoute
   AppElectricityRoute: typeof AppElectricityRoute
-  AppGgrRoute: typeof AppGgrRoute
   AppHistoryRoute: typeof AppHistoryRoute
   AppInternetRoute: typeof AppInternetRoute
   AppLoadRoute: typeof AppLoadRoute
@@ -1500,13 +1487,6 @@ declare module '@tanstack/react-router' {
       path: '/app/electricity'
       fullPath: '/app/electricity'
       preLoaderRoute: typeof AppElectricityRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/app/ggr': {
-      id: '/app/ggr'
-      path: '/app/ggr'
-      fullPath: '/app/ggr'
-      preLoaderRoute: typeof AppGgrRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/history': {
@@ -1901,7 +1881,6 @@ const rootRouteChildren: RootRouteChildren = {
   AppDataTopupRoute: AppDataTopupRoute,
   AppDeveloperRoute: AppDeveloperRoute,
   AppElectricityRoute: AppElectricityRoute,
-  AppGgrRoute: AppGgrRoute,
   AppHistoryRoute: AppHistoryRoute,
   AppInternetRoute: AppInternetRoute,
   AppLoadRoute: AppLoadRoute,

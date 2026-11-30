@@ -410,7 +410,8 @@ function WalletHome() {
           {/* GGR & Payment API Banner for API users */}
           {user?.is_api_user && (
             <Link
-              to="/app/ggr"
+              to="/app"
+              search={{ tab: "payment-api" } as any}
               className="relative flex items-center justify-between overflow-hidden rounded-2xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 p-4 text-white shadow-md transition hover:opacity-95"
             >
               <div className="flex items-center gap-3">
@@ -419,10 +420,10 @@ function WalletHome() {
                 </div>
                 <div>
                   <div className="text-xs font-bold uppercase tracking-wider text-amber-100">
-                    GGR Coin & Payment API
+                    Developer Payment API
                   </div>
                   <div className="text-sm font-medium text-white">
-                    Deposit, Buy GGR Coins & API Services
+                    Payin Deposits, Bank Payouts & API Keys
                   </div>
                 </div>
               </div>

@@ -268,12 +268,6 @@ function UserDetailPage() {
                         REST API Enabled
                       </span>
                     )}
-                    {(u.is_ggr_user || u.is_ggr) && (
-                      <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 flex items-center gap-1">
-                        <Gamepad2 className="size-2.5" />
-                        GGR Gaming
-                      </span>
-                    )}
                   </div>
                 </div>
               </div>
@@ -418,11 +412,6 @@ function UserDetailPage() {
                 <DetailRow label="Payin / Wallet Load API">
                   <Badge variant={u.can_api_payin ? "default" : "secondary"}>
                     {u.can_api_payin ? "Authorized for Payin" : "Not Permitted"}
-                  </Badge>
-                </DetailRow>
-                <DetailRow label="GGR Gaming Coin Economy">
-                  <Badge variant={u.is_ggr_user || u.is_ggr ? "default" : "secondary"}>
-                    {u.is_ggr_user || u.is_ggr ? "GGR Gaming Enabled" : "Standard Account"}
                   </Badge>
                 </DetailRow>
                 {u.is_api_user && (

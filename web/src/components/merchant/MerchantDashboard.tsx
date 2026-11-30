@@ -66,7 +66,6 @@ import { useAuth } from "@/lib/auth";
 export type MerchantTab =
  | "overview"
  | "payment-api"
- | "ggr"
  | "api-keys"
  | "docs"
  | "ledger"
@@ -110,17 +109,12 @@ export function MerchantDashboard({ initialTab = "overview" }: MerchantDashboard
  });
 
  const activeTab: MerchantTab = useMemo(() => {
- if (pathname === "/app/ggr") return "ggr";
- if (searchTab) return searchTab;
- return initialTab;
- }, [pathname, searchTab, initialTab]);
+ if (searchTab && (searchTab as string) !== "ggr") return searchTab;
+ return initialTab === ("ggr" as MerchantTab) ? "overview" : initialTab;
+ }, [searchTab, initialTab]);
 
  const handleTabChange = (tab: MerchantTab) => {
- if (tab === "ggr") {
- navigate({ to: "/app/ggr" });
- } else {
  navigate({ to: "/app", search: { tab } });
- }
  };
 
  // Saved Payout Bank Account state (stored per merchant)

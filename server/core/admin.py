@@ -920,4 +920,4 @@ class ShareholderWithdrawalAdmin(admin.ModelAdmin):
 
 @admin.register(PlatformServiceFeeConfig)
 class PlatformServiceFeeConfigAdmin(admin.ModelAdmin):
-    list_display = ('ggr_monthly_profit_percent', 'payment_api_deposit_percent', 'payment_api_withdraw_percent', 'updated_at')
+    list_display = ('payment_api_deposit_percent', 'payment_api_withdraw_percent', 'updated_at')

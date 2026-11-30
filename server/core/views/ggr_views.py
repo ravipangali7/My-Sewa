@@ -142,30 +142,16 @@ def user_ggr_dashboard(request):
     total_withdrawn = successful_payouts.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
     total_payouts_count = successful_payouts.count()
 
-    # GGR Coins / Settlements
-    if is_ggr_enabled:
-        ggr_wallet = ensure_ggr_wallet(user)
-        ggr_txns = GgrTransaction.objects.filter(wallet=ggr_wallet).order_by('-created_at')[:50]
-        settlements = MonthlyGgrSettlement.objects.filter(user=user).order_by('-created_at')[:12]
-
-        net_profit_estimate = (ggr_wallet.total_won or Decimal('0.00')) - (ggr_wallet.total_lost or Decimal('0.00'))
-        estimated_monthly_fee = max(
-            Decimal('0.00'),
-            round(net_profit_estimate * (fee_config.ggr_monthly_profit_percent / Decimal('100.00')), 2)
-        )
-        coin_balance = str(ggr_wallet.coin_balance)
-        total_bought = str(ggr_wallet.total_bought)
-        total_won = str(ggr_wallet.total_won)
-        total_lost = str(ggr_wallet.total_lost)
-    else:
-        ggr_txns = []
-        settlements = []
-        net_profit_estimate = Decimal('0.00')
-        estimated_monthly_fee = Decimal('0.00')
-        coin_balance = '0.00'
-        total_bought = '0.00'
-        total_won = '0.00'
-        total_lost = '0.00'
+    # GGR removed — keep response keys safe/zeroed for backwards compatibility
+    is_ggr_enabled = False
+    ggr_txns = []
+    settlements = []
+    net_profit_estimate = Decimal('0.00')
+    estimated_monthly_fee = Decimal('0.00')
+    coin_balance = '0.00'
+    total_bought = '0.00'
+    total_won = '0.00'
+    total_lost = '0.00'
 
     # Unified Production Transaction Ledger (Deposits, Payouts, API Transfers, GGR)
     all_txns = []
@@ -258,21 +244,6 @@ def user_ggr_dashboard(request):
             'created_at': f.created_at.isoformat(),
         })
 
-    # 4. GGR Transactions (if enabled)
-    for g in ggr_txns:
-        all_txns.append({
-            'id': f"ggr-{g.id}",
-            'txn_type': g.txn_type,
-            'type_label': g.get_txn_type_display(),
-            'amount': str(g.amount),
-            'balance_after': str(g.balance_after),
-            'reference': g.reference,
-            'notes': g.notes,
-            'status': 'success',
-            'created_at_dt': g.created_at,
-            'created_at': g.created_at.isoformat(),
-        })
-
     # Sort all transactions chronologically descending
     all_txns.sort(key=lambda x: x['created_at_dt'], reverse=True)
     recent_transactions = [
@@ -286,124 +257,21 @@ def user_ggr_dashboard(request):
             'phone': user.phone,
             'first_name': user.first_name,
             'is_api_user': user.is_api_user,
-            'is_ggr_user': is_ggr_enabled,
-            'is_ggr': is_ggr_enabled,
+            'is_ggr_user': False,
+            'is_ggr': False,
         },
-        'is_ggr_enabled': is_ggr_enabled,
+        'is_ggr_enabled': False,
         'cash_balance': str(user_wallet.balance),
         'total_deposited': str(total_deposited),
         'total_deposits_count': total_deposits_count,
         'total_withdrawn': str(total_withdrawn),
         'total_payouts_count': total_payouts_count,
-        'ggr_coin_balance': coin_balance,
-        'total_bought': total_bought,
-        'total_won': total_won,
-        'total_lost': total_lost,
-        'net_profit_estimate': str(net_profit_estimate),
-        'estimated_monthly_fee': str(estimated_monthly_fee),
         'service_fees': {
-            'ggr_monthly_profit_percent': str(fee_config.ggr_monthly_profit_percent),
             'payment_api_deposit_percent': str(user.get_api_deposit_percent()) if hasattr(user, 'get_api_deposit_percent') else str(fee_config.payment_api_deposit_percent),
             'payment_api_withdraw_percent': str(user.get_api_withdraw_percent()) if hasattr(user, 'get_api_withdraw_percent') else str(fee_config.payment_api_withdraw_percent),
         },
         'recent_transactions': recent_transactions,
-        'monthly_settlements': [
-            {
-                'id': s.id,
-                'month_key': s.month_key,
-                'starting_balance': str(s.starting_balance),
-                'ending_balance': str(s.ending_balance),
-                'net_profit': str(s.net_profit),
-                'fee_percent': str(s.fee_percent),
-                'fee_amount': str(s.fee_amount),
-                'status': s.status,
-                'created_at': s.created_at.isoformat(),
-            }
-            for s in settlements
-        ],
     })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def user_buy_ggr_coins(request):
-    """
-    Buy GGR coins using main wallet cash balance.
-    Body: {"amount": 10000}
-    """
-    check = _require_ggr_access(request.user)
-    if check:
-        return check
-
-    raw_amount = request.data.get('amount')
-    try:
-        amount = Decimal(str(raw_amount))
-        if amount <= Decimal('0.00'):
-            raise ValueError()
-    except (InvalidOperation, ValueError, TypeError):
-        return Response(
-            {'error': 'Invalid amount', 'message': 'Amount must be a valid positive number.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    try:
-        txn = buy_ggr_coins(request.user, amount)
-        ggr_wallet = txn.wallet
-        return Response({
-            'success': True,
-            'message': f'Successfully purchased {amount} GGR coins.',
-            'coin_balance': str(ggr_wallet.coin_balance),
-            'cash_balance': str(request.user.wallet.balance),
-            'transaction_id': txn.id,
-            'reference': txn.reference,
-        })
-    except (ValueError, PermissionError) as exc:
-        return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def user_game_event(request):
-    """
-    Record player gameplay outcome:
-    Body: {"event_type": "player_win" | "player_loss", "amount": 500, "reference": "GAME123"}
-    """
-    check = _require_ggr_access(request.user)
-    if check:
-        return check
-
-    event_type = request.data.get('event_type')
-    raw_amount = request.data.get('amount')
-    reference = request.data.get('reference', '')
-
-    if event_type not in ('player_win', 'player_loss'):
-        return Response(
-            {'error': 'Invalid event_type', 'message': 'event_type must be player_win or player_loss.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    try:
-        amount = Decimal(str(raw_amount))
-        if amount <= Decimal('0.00'):
-            raise ValueError()
-    except (InvalidOperation, ValueError, TypeError):
-        return Response(
-            {'error': 'Invalid amount', 'message': 'Amount must be positive.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    try:
-        txn = process_game_event(request.user, event_type, amount, reference)
-        return Response({
-            'success': True,
-            'event_type': event_type,
-            'amount': str(txn.amount),
-            'resulting_coin_balance': str(txn.balance_after),
-            'reference': txn.reference,
-            'notes': txn.notes,
-        })
-    except (ValueError, PermissionError) as exc:
-        return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
 
 @api_view(['POST'])
@@ -865,39 +733,6 @@ def admin_service_fee_config(request):
         'payment_api_deposit_percent': str(config.payment_api_deposit_percent),
         'payment_api_withdraw_percent': str(config.payment_api_withdraw_percent),
         'updated_at': config.updated_at.isoformat(),
-    })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated, IsStaffUser])
-def admin_settle_monthly_ggr(request):
-    """
-    Trigger monthly GGR 10% fee calculation & settlement.
-    Optional body: {"user_id": 12, "month_key": "2026-10"}
-    """
-    user_id = request.data.get('user_id')
-    month_key = request.data.get('month_key')
-
-    if user_id:
-        target_users = User.objects.filter(pk=user_id, is_api_user=True, is_ggr_user=True)
-    else:
-        target_users = User.objects.filter(is_api_user=True, is_ggr_user=True, is_active=True)
-
-    settlements = []
-    for u in target_users:
-        s = settle_monthly_ggr_for_user(u, month_key)
-        settlements.append({
-            'user_id': u.id,
-            'phone': u.phone,
-            'net_profit': str(s.net_profit),
-            'fee_amount': str(s.fee_amount),
-            'status': s.status,
-        })
-
-    return Response({
-        'success': True,
-        'count': len(settlements),
-        'settlements': settlements,
     })
 
 
