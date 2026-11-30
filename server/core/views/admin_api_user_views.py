@@ -588,7 +588,7 @@ def admin_api_user_logs(request, user_id):
     )
     adjustments = (
         WalletAdjustment.objects.filter(wallet__user=user)
-        .select_related('adjusted_by')
+        .select_related('created_by')
         .order_by('-created_at')[:100]
     )
 
@@ -649,7 +649,7 @@ def admin_api_user_logs(request, user_id):
                 'balance_before': str(a.balance_before),
                 'balance_after': str(a.balance_after),
                 'reason': a.reason,
-                'adjusted_by_phone': getattr(a.adjusted_by, 'phone', None),
+                'adjusted_by_phone': getattr(a.created_by, 'phone', None),
                 'created_at': a.created_at,
             }
             for a in adjustments
@@ -829,12 +829,13 @@ def admin_api_partner_adjust_balance(request, user_id):
 
         adj = WalletAdjustment.objects.create(
             wallet=wallet,
+            user=partner,
             adjustment_type=adj_type,
-            amount=amount,
+            amount=amount if adj_type == 'credit' else -amount,
             balance_before=before,
             balance_after=after,
             reason=reason[:500],
-            adjusted_by=request.user,
+            created_by=request.user,
         )
 
     log_security_event(
