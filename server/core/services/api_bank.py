@@ -255,6 +255,9 @@ def execute_api_verified_bank(request) -> Response:
     bank_name = _pick(raw, 'bank_name', 'destination_bank_name')
     account_number = _pick(raw, 'bank_account_number', 'account_number', 'destination_acc_no')
     account_name = _pick(raw, 'account_holder_name', 'account_name', 'destination_acc_name')
+    nested_customer = raw.get('customer') if isinstance(raw.get('customer'), dict) else {}
+    customer_phone = _pick(raw, 'customer_phone', 'phone', 'mobile') or str(nested_customer.get('phone') or '').strip()
+    customer_name = _pick(raw, 'customer_name') or str(nested_customer.get('name') or '').strip() or account_name
 
     if not bank_code and not bank_name:
         return api_error(
@@ -397,6 +400,9 @@ def execute_api_bank_transfer(request) -> Response:
     bank_name = _pick(raw, 'bank_name', 'destination_bank_name')
     account_number = _pick(raw, 'bank_account_number', 'account_number', 'destination_acc_no')
     account_name = _pick(raw, 'account_holder_name', 'account_name', 'destination_acc_name')
+    nested_customer = raw.get('customer') if isinstance(raw.get('customer'), dict) else {}
+    customer_phone = _pick(raw, 'customer_phone', 'phone', 'mobile') or str(nested_customer.get('phone') or '').strip()
+    customer_name = _pick(raw, 'customer_name') or str(nested_customer.get('name') or '').strip() or account_name
     reference = str(
         raw.get('reference')
         or request.headers.get('Idempotency-Key')
@@ -511,6 +517,8 @@ def execute_api_bank_transfer(request) -> Response:
                 bank_name=bank_name or prior.get('bank_name') or '',
                 account_number=account_number,
                 account_name=account_name,
+                customer_phone=customer_phone,
+                customer_name=customer_name,
                 reference=reference,
                 quote_fn=_bank_transfer_quote,
                 mismatch_message=ACCOUNT_DETAILS_MISMATCH,
@@ -543,6 +551,8 @@ def _execute_bank_payment(
     bank_name,
     account_number,
     account_name,
+    customer_phone='',
+    customer_name='',
     reference,
     quote_fn,
     mismatch_message,
@@ -623,6 +633,8 @@ def _execute_bank_payment(
         verified=False,
         source=BankTransferTransaction.SOURCE_API,
         client_reference=reference,
+        customer_phone=(customer_phone or '')[:30],
+        customer_name=(customer_name or account_name or '')[:120],
     )
     persist_transaction_charge(transfer, quote)
 
@@ -745,6 +757,10 @@ def _execute_bank_payment(
                 'reference': reference,
                 'amount': _amount_out(amount),
                 'status': 'SUCCESS',
+                'customer_phone': transfer.customer_phone or '',
+                'customer_name': transfer.customer_name or verified_name,
+                'balance_before': str(transfer.balance_before) if transfer.balance_before is not None else None,
+                'balance_after': str(transfer.balance_after) if transfer.balance_after is not None else None,
                 'data': {
                     'bank_code': resolved_bank,
                     'bank_name': transfer.destination_bank_name or resolved_bank,
@@ -765,6 +781,10 @@ def _execute_bank_payment(
             'reference': reference,
             'amount': _amount_out(amount),
             'status': 'PENDING',
+            'customer_phone': transfer.customer_phone or '',
+            'customer_name': transfer.customer_name or verified_name,
+            'balance_before': str(transfer.balance_before) if transfer.balance_before is not None else None,
+            'balance_after': str(transfer.balance_after) if transfer.balance_after is not None else None,
             'data': {
                 'bank_code': resolved_bank,
                 'account_number': mask_account_number(account_number),

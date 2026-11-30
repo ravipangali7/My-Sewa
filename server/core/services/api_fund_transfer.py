@@ -91,6 +91,12 @@ def _success_payload(transfer: WalletTransfer, reference: str) -> dict:
         amount_out = int(amount) if amount == amount.to_integral_value() else str(amount)
     else:
         amount_out = amount
+    recipient_name = ' '.join(
+        part for part in (
+            getattr(transfer.recipient, 'first_name', '') or '',
+            getattr(transfer.recipient, 'last_name', '') or '',
+        ) if part
+    ).strip()
     return {
         'success': True,
         'message': 'Fund transfer successful',
@@ -98,6 +104,10 @@ def _success_payload(transfer: WalletTransfer, reference: str) -> dict:
         'reference': reference,
         'amount': amount_out,
         'status': 'SUCCESS',
+        'customer_phone': getattr(transfer.recipient, 'phone', '') or '',
+        'customer_name': recipient_name,
+        'balance_before': str(transfer.sender_balance_before),
+        'balance_after': str(transfer.sender_balance_after),
     }
 
 

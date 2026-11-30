@@ -22,6 +22,7 @@ from .views import (
     payout_views,
     api_v1_views,
     admin_api_user_views,
+    admin_api_portal_views,
     ggr_views,
 )
 
@@ -441,12 +442,18 @@ urlpatterns = [
         name='admin_set_user_transaction_pin',
     ),
     path('api/admin/api-users/', admin_api_user_views.admin_list_api_users, name='admin_list_api_users'),
+    path('api/admin/api-users/create/', admin_api_user_views.admin_create_api_partner, name='admin_create_api_partner'),
     path('api/admin/api-users/select/', admin_api_user_views.admin_select_api_partner, name='admin_select_api_partner'),
     path('api/admin/api-users/search-candidates/', admin_api_user_views.admin_search_partner_candidates, name='admin_search_partner_candidates'),
     path(
         'api/admin/api-users/<int:user_id>/',
         admin_api_user_views.admin_api_user_detail,
         name='admin_api_user_detail',
+    ),
+    path(
+        'api/admin/api-users/<int:user_id>/adjust-balance/',
+        admin_api_user_views.admin_api_partner_adjust_balance,
+        name='admin_api_partner_adjust_balance',
     ),
     path(
         'api/admin/api-users/<int:user_id>/regenerate-key/',
@@ -462,6 +469,26 @@ urlpatterns = [
         'api/admin/api-users/<int:user_id>/logs/',
         admin_api_user_views.admin_api_user_logs,
         name='admin_api_user_logs',
+    ),
+    path(
+        'api/admin/api-portal/dashboard/',
+        admin_api_portal_views.admin_api_portal_dashboard,
+        name='admin_api_portal_dashboard',
+    ),
+    path(
+        'api/admin/api-portal/reports/',
+        admin_api_portal_views.admin_api_portal_reports,
+        name='admin_api_portal_reports',
+    ),
+    path(
+        'api/admin/api-portal/transactions/',
+        admin_api_portal_views.admin_api_portal_transactions,
+        name='admin_api_portal_transactions',
+    ),
+    path(
+        'api/admin/api-portal/transactions/toggle-check/',
+        admin_api_portal_views.admin_api_portal_toggle_check,
+        name='admin_api_portal_toggle_check',
     ),
     path('api/admin/wallets/', admin_views.admin_list_wallets, name='admin_list_wallets'),
     path('api/admin/wallets/<int:wallet_id>/transactions/', admin_views.admin_wallet_transactions, name='admin_wallet_transactions'),

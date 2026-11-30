@@ -426,6 +426,33 @@ function buildAdminListQuery(filters?: AdminListFilters) {
   return query ? `?${query}` : "";
 }
 
+export interface ApiPortalTransactionRow {
+  uid: string;
+  model_type: "deposit" | "bank_transfer" | "wallet_transfer";
+  object_id: number;
+  kind: "deposit" | "withdraw";
+  kind_label: string;
+  partner_id: number | null;
+  partner_phone: string;
+  partner_name: string;
+  partner_business_name: string;
+  customer_phone: string;
+  customer_name: string;
+  customer_detail: string;
+  amount: string;
+  charge: string;
+  balance_before: string | null;
+  balance_after: string | null;
+  status: string;
+  reference: string;
+  order_id: string;
+  provider: string;
+  is_check: boolean;
+  checked_by_phone: string | null;
+  checked_at: string | null;
+  created_at: string;
+}
+
 export const apiClient = {
   login: (identifier: string, password: string) => {
     const trimmed = identifier.trim();
@@ -1382,6 +1409,33 @@ export const apiClient = {
       method: "POST",
       ...(payload instanceof FormData ? { formData: payload } : { body: payload }),
     }),
+  adminCreateApiPartner: (payload: Record<string, unknown>) =>
+    api<{ message: string; data: import("./types").AdminApiUser }>("/api/admin/api-users/create/", {
+      method: "POST",
+      body: payload,
+    }),
+  adminDeleteApiPartner: (id: number) =>
+    api<{ message: string }>(`/api/admin/api-users/${id}/`, { method: "DELETE" }),
+  adminAdjustApiPartnerBalance: (
+    id: number,
+    payload: { adjustment_type: "credit" | "debit"; amount: string | number; reason: string },
+  ) =>
+    api<{
+      message: string;
+      balance: string;
+      adjustment: {
+        id: number;
+        adjustment_type: string;
+        amount: string;
+        balance_before: string;
+        balance_after: string;
+        reason: string;
+        created_at: string;
+      };
+    }>(`/api/admin/api-users/${id}/adjust-balance/`, {
+      method: "POST",
+      body: payload,
+    }),
   adminSearchPartnerCandidates: (q: string) =>
     api<{
       items: Array<{
@@ -1428,10 +1482,164 @@ export const apiClient = {
         reference: string;
         receiver_phone: string;
         amount: string;
+        balance_before?: string;
+        balance_after?: string;
         status: string;
+        is_check?: boolean;
+        created_at: string;
+      }>;
+      deposits?: Array<{
+        id: number;
+        order_id: string;
+        reference: string;
+        customer_phone: string;
+        customer_name: string;
+        amount: string;
+        balance_before: string | null;
+        balance_after: string | null;
+        status: string;
+        provider: string;
+        is_check: boolean;
+        checked_at: string | null;
+        created_at: string;
+      }>;
+      bank_transfers?: Array<{
+        id: number;
+        merchant_txn_id: string;
+        reference: string;
+        customer_phone: string;
+        customer_name: string;
+        destination_bank_name: string;
+        destination_acc_no: string;
+        amount: string;
+        charge: string;
+        balance_before: string | null;
+        balance_after: string | null;
+        status: string;
+        is_check: boolean;
+        checked_at: string | null;
+        created_at: string;
+      }>;
+      wallet_adjustments?: Array<{
+        id: number;
+        adjustment_type: string;
+        amount: string;
+        balance_before: string;
+        balance_after: string;
+        reason: string;
+        adjusted_by_phone: string | null;
         created_at: string;
       }>;
     }>(`/api/admin/api-users/${id}/logs/`),
+  adminApiPortalDashboard: () =>
+    api<{
+      partners: {
+        total: number;
+        active: number;
+        payin_enabled: number;
+        payout_enabled: number;
+        wallet_float: string;
+      };
+      deposits: {
+        total: number;
+        approved: number;
+        pending: number;
+        failed: number;
+        volume: string;
+        today_volume: string;
+      };
+      withdraws: {
+        total: number;
+        success: number;
+        pending: number;
+        failed: number;
+        volume: string;
+        today_volume: string;
+      };
+      checks: { checked: number; unchecked: number };
+      volume_series: Array<{ date: string; label: string; deposits: number; withdraws: number }>;
+      recent_transactions: Array<ApiPortalTransactionRow>;
+    }>("/api/admin/api-portal/dashboard/"),
+  adminApiPortalReports: (filters?: {
+    start_date?: string;
+    end_date?: string;
+    partner_id?: number | string;
+  }) => {
+    const params = new URLSearchParams();
+    if (filters?.start_date) params.set("start_date", filters.start_date);
+    if (filters?.end_date) params.set("end_date", filters.end_date);
+    if (filters?.partner_id) params.set("partner_id", String(filters.partner_id));
+    const q = params.toString();
+    return api<{
+      start_date: string;
+      end_date: string;
+      summary: {
+        deposit_count: number;
+        deposit_success_count: number;
+        deposit_volume: string;
+        deposit_fees: string;
+        withdraw_count: number;
+        withdraw_success_count: number;
+        withdraw_volume: string;
+        withdraw_fees: string;
+        checked_count: number;
+        unchecked_count: number;
+      };
+      partner_breakdown: Array<{
+        partner_id: number;
+        phone: string;
+        name: string;
+        business_name: string;
+        wallet_balance: string;
+        deposit_count: number;
+        deposit_volume: string;
+        withdraw_count: number;
+        withdraw_volume: string;
+        checked_count: number;
+        unchecked_count: number;
+      }>;
+      volume_series: Array<{ date: string; label: string; deposits: number; withdraws: number }>;
+    }>(`/api/admin/api-portal/reports/${q ? `?${q}` : ""}`);
+  },
+  adminApiPortalTransactions: (filters?: {
+    kind?: "all" | "deposit" | "withdraw";
+    status?: string;
+    is_check?: "all" | "true" | "false";
+    partner_id?: number | string;
+    q?: string;
+    start_date?: string;
+    end_date?: string;
+  }) => {
+    const params = new URLSearchParams();
+    if (filters?.kind && filters.kind !== "all") params.set("kind", filters.kind);
+    if (filters?.status) params.set("status", filters.status);
+    if (filters?.is_check && filters.is_check !== "all") params.set("is_check", filters.is_check);
+    if (filters?.partner_id) params.set("partner_id", String(filters.partner_id));
+    if (filters?.q?.trim()) params.set("q", filters.q.trim());
+    if (filters?.start_date) params.set("start_date", filters.start_date);
+    if (filters?.end_date) params.set("end_date", filters.end_date);
+    const q = params.toString();
+    return api<{
+      items: ApiPortalTransactionRow[];
+      stats: { total: number; checked: number; unchecked: number; deposits: number; withdraws: number };
+      can_toggle_check: boolean;
+    }>(`/api/admin/api-portal/transactions/${q ? `?${q}` : ""}`);
+  },
+  adminApiPortalToggleCheck: (payload: {
+    model_type: "deposit" | "bank_transfer" | "wallet_transfer";
+    object_id: number;
+    is_check?: boolean;
+  }) =>
+    api<{
+      model_type: string;
+      object_id: number;
+      is_check: boolean;
+      checked_by_phone: string | null;
+      checked_at: string | null;
+    }>("/api/admin/api-portal/transactions/toggle-check/", {
+      method: "POST",
+      body: payload,
+    }),
   developerProfile: () => api<import("./types").DeveloperApiProfile>("/api/developer/"),
   developerUpdateWebhook: (api_webhook_url: string) =>
     api<import("./types").DeveloperApiProfile>("/api/developer/", {

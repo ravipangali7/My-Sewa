@@ -21,7 +21,9 @@ import {
   KeyRound,
   History,
   Percent,
+  Wallet,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { BackButton } from "@/components/BackButton";
 import { Badge } from "@/components/ui/badge";
@@ -223,6 +225,41 @@ export function AdminApiUserDetailPage() {
   const isGgr = Boolean(u?.is_ggr_user || u?.is_ggr);
   const isPayin = Boolean(u?.can_api_payin);
   const isPayout = Boolean(u?.can_api_payout ?? u?.can_fund_transfer);
+  const isSuper = Boolean(currentUser?.is_superuser);
+
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [adjustType, setAdjustType] = useState<"credit" | "debit">("credit");
+  const [adjustAmount, setAdjustAmount] = useState("");
+  const [adjustReason, setAdjustReason] = useState("");
+
+  const adjustMutation = useMutation({
+    mutationFn: () =>
+      apiClient.adminAdjustApiPartnerBalance(id, {
+        adjustment_type: adjustType,
+        amount: adjustAmount,
+        reason: adjustReason,
+      }),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      setAdjustOpen(false);
+      setAdjustAmount("");
+      setAdjustReason("");
+      invalidate();
+      logsQuery.refetch();
+    },
+    onError: (err) => toast.error(err instanceof ApiError ? err.message : "Failed to adjust balance"),
+  });
+
+  const toggleCheckMutation = useMutation({
+    mutationFn: (payload: { model_type: "deposit" | "bank_transfer"; object_id: number; is_check: boolean }) =>
+      apiClient.adminApiPortalToggleCheck(payload),
+    onSuccess: (res) => {
+      toast.success(res.is_check ? "Marked Checked (Green)" : "Marked Unchecked (Red)");
+      logsQuery.refetch();
+      queryClient.invalidateQueries({ queryKey: ["admin", "api-portal"] });
+    },
+    onError: (err) => toast.error(err instanceof ApiError ? err.message : "Only Super Admin can toggle check"),
+  });
 
   return (
     <AdminShell
@@ -257,17 +294,26 @@ export function AdminApiUserDetailPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1.5 rounded-sm border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
+                  <Wallet className="size-3.5 text-emerald-600" />
+                  <span className="text-slate-500">Balance:</span>
+                  <span className="font-bold text-slate-900 tabular">
+                    {formatNPR((u as any).wallet_balance ?? (u as any).balance ?? 0)}
+                  </span>
+                </div>
+                {!isPureShareholder && (
+                  <Button
+                    size="sm"
+                    onClick={() => setAdjustOpen(true)}
+                    className="h-7 text-xs bg-emerald-600 hover:bg-emerald-500 text-white"
+                  >
+                    Adjust Balance
+                  </Button>
+                )}
                 <Badge variant={u.is_api_user ? "default" : "secondary"}>
                   {u.is_api_user ? "API Active" : "API Disabled"}
                 </Badge>
-                {!isPureShareholder && (
-                  <Button asChild size="sm" variant="outline" className="h-7 text-xs border-slate-200">
-                    <Link to="/admin/users/$userId" params={{ userId }}>
-                      View Master User Profile
-                    </Link>
-                  </Button>
-                )}
               </div>
             </div>
 
@@ -818,18 +864,233 @@ export function AdminApiUserDetailPage() {
               API Partner Transaction History
             </h3>
 
-            <Tabs defaultValue="payin" className="w-full">
-              <TabsList className="bg-slate-100 p-0.5 rounded-sm h-8">
+            <Tabs defaultValue="deposits" className="w-full">
+              <TabsList className="bg-slate-100 p-0.5 rounded-sm h-8 flex-wrap">
+                <TabsTrigger value="deposits" className="text-xs h-7 px-3 rounded-xs font-semibold">
+                  Deposits ({(logsQuery.data?.deposits ?? []).length})
+                </TabsTrigger>
+                <TabsTrigger value="bank_withdraws" className="text-xs h-7 px-3 rounded-xs font-semibold">
+                  Bank Withdraws ({(logsQuery.data?.bank_transfers ?? []).length})
+                </TabsTrigger>
+                <TabsTrigger value="adjustments" className="text-xs h-7 px-3 rounded-xs font-semibold">
+                  Balance Adjustments ({(logsQuery.data?.wallet_adjustments ?? []).length})
+                </TabsTrigger>
                 <TabsTrigger value="payin" className="text-xs h-7 px-3 rounded-xs font-semibold">
-                  Pay In History ({(logsQuery.data?.payin_items ?? []).length})
+                  Pay In Logs ({(logsQuery.data?.payin_items ?? []).length})
                 </TabsTrigger>
                 <TabsTrigger value="payout" className="text-xs h-7 px-3 rounded-xs font-semibold">
-                  Pay Out History ({(logsQuery.data?.items ?? []).length})
+                  Pay Out Logs ({(logsQuery.data?.items ?? []).length})
                 </TabsTrigger>
                 <TabsTrigger value="ggr" className="text-xs h-7 px-3 rounded-xs font-semibold">
                   GGR Coin Activity ({(logsQuery.data?.ggr_items ?? []).length})
                 </TabsTrigger>
               </TabsList>
+
+              <TabsContent value="deposits" className="pt-2">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Check</TableHead>
+                      <TableHead>Timestamp</TableHead>
+                      <TableHead>Customer</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Before → After</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Reference</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(logsQuery.data?.deposits ?? []).length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-xs text-slate-400 py-6 text-center">
+                          No API deposits recorded yet.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      (logsQuery.data?.deposits ?? []).map((row) => (
+                        <TableRow key={`dep-${row.id}`}>
+                          <TableCell>
+                            <button
+                              type="button"
+                              disabled={!isSuper || toggleCheckMutation.isPending}
+                              onClick={() =>
+                                isSuper &&
+                                toggleCheckMutation.mutate({
+                                  model_type: "deposit",
+                                  object_id: row.id,
+                                  is_check: !row.is_check,
+                                })
+                              }
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold border",
+                                row.is_check
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                                  : "bg-red-50 text-red-700 border-red-300",
+                                isSuper ? "cursor-pointer" : "cursor-not-allowed opacity-80",
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "size-2 rounded-full",
+                                  row.is_check ? "bg-emerald-600" : "bg-red-600",
+                                )}
+                              />
+                              {row.is_check ? "True" : "False"}
+                            </button>
+                          </TableCell>
+                          <TableCell className="text-xs font-mono text-slate-500">
+                            {formatDateTime(row.created_at)}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <div className="font-mono font-semibold text-slate-900">
+                              {row.customer_phone || "—"}
+                            </div>
+                            {row.customer_name ? (
+                              <div className="text-[11px] text-slate-500">{row.customer_name}</div>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="text-xs font-bold font-mono text-emerald-700">
+                            {formatNPR(Number(row.amount))}
+                          </TableCell>
+                          <TableCell className="text-xs font-mono text-slate-600">
+                            {row.balance_before ? formatNPR(Number(row.balance_before)) : "—"} →{" "}
+                            {row.balance_after ? formatNPR(Number(row.balance_after)) : "—"}
+                          </TableCell>
+                          <TableCell className="text-xs uppercase font-semibold">{row.status}</TableCell>
+                          <TableCell className="text-xs font-mono text-slate-500">
+                            {row.reference || row.order_id}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </TabsContent>
+
+              <TabsContent value="bank_withdraws" className="pt-2">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Check</TableHead>
+                      <TableHead>Timestamp</TableHead>
+                      <TableHead>Customer</TableHead>
+                      <TableHead>Bank / Account</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Before → After</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(logsQuery.data?.bank_transfers ?? []).length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-xs text-slate-400 py-6 text-center">
+                          No API bank withdraws recorded yet.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      (logsQuery.data?.bank_transfers ?? []).map((row) => (
+                        <TableRow key={`bt-${row.id}`}>
+                          <TableCell>
+                            <button
+                              type="button"
+                              disabled={!isSuper || toggleCheckMutation.isPending}
+                              onClick={() =>
+                                isSuper &&
+                                toggleCheckMutation.mutate({
+                                  model_type: "bank_transfer",
+                                  object_id: row.id,
+                                  is_check: !row.is_check,
+                                })
+                              }
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold border",
+                                row.is_check
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                                  : "bg-red-50 text-red-700 border-red-300",
+                                isSuper ? "cursor-pointer" : "cursor-not-allowed opacity-80",
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "size-2 rounded-full",
+                                  row.is_check ? "bg-emerald-600" : "bg-red-600",
+                                )}
+                              />
+                              {row.is_check ? "True" : "False"}
+                            </button>
+                          </TableCell>
+                          <TableCell className="text-xs font-mono text-slate-500">
+                            {formatDateTime(row.created_at)}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <div className="font-mono font-semibold text-slate-900">
+                              {row.customer_phone || "—"}
+                            </div>
+                            <div className="text-[11px] text-slate-500">{row.customer_name}</div>
+                          </TableCell>
+                          <TableCell className="text-xs text-slate-600">
+                            {row.destination_bank_name} · {row.destination_acc_no}
+                          </TableCell>
+                          <TableCell className="text-xs font-bold font-mono text-slate-900">
+                            {formatNPR(Number(row.amount))}
+                          </TableCell>
+                          <TableCell className="text-xs font-mono text-slate-600">
+                            {row.balance_before ? formatNPR(Number(row.balance_before)) : "—"} →{" "}
+                            {row.balance_after ? formatNPR(Number(row.balance_after)) : "—"}
+                          </TableCell>
+                          <TableCell className="text-xs uppercase font-semibold">{row.status}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </TabsContent>
+
+              <TabsContent value="adjustments" className="pt-2">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Timestamp</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Before → After</TableHead>
+                      <TableHead>Reason</TableHead>
+                      <TableHead>Adjusted By</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(logsQuery.data?.wallet_adjustments ?? []).length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-xs text-slate-400 py-6 text-center">
+                          No wallet adjustments recorded yet.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      (logsQuery.data?.wallet_adjustments ?? []).map((row) => (
+                        <TableRow key={`adj-${row.id}`}>
+                          <TableCell className="text-xs font-mono text-slate-500">
+                            {formatDateTime(row.created_at)}
+                          </TableCell>
+                          <TableCell className="text-xs uppercase font-semibold">
+                            {row.adjustment_type}
+                          </TableCell>
+                          <TableCell className="text-xs font-bold font-mono text-slate-900">
+                            {formatNPR(Number(row.amount))}
+                          </TableCell>
+                          <TableCell className="text-xs font-mono text-slate-600">
+                            {formatNPR(Number(row.balance_before))} →{" "}
+                            {formatNPR(Number(row.balance_after))}
+                          </TableCell>
+                          <TableCell className="text-xs text-slate-700">{row.reason}</TableCell>
+                          <TableCell className="text-xs font-mono text-slate-500">
+                            {row.adjusted_by_phone || "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </TabsContent>
 
               {/* TAB 1: PAY IN LOGS */}
               <TabsContent value="payin" className="pt-2">
@@ -981,6 +1242,73 @@ export function AdminApiUserDetailPage() {
           </div>
         </div>
       )}
+
+      {/* ADJUST BALANCE MODAL */}
+      <Dialog open={adjustOpen} onOpenChange={setAdjustOpen}>
+        <DialogContent className="sm:max-w-md bg-white border-slate-200 shadow-xl rounded-md">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold text-slate-900">
+              Adjust API Partner Balance
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={adjustType === "credit" ? "default" : "outline"}
+                onClick={() => setAdjustType("credit")}
+                className="flex-1 text-xs"
+              >
+                Credit (+)
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={adjustType === "debit" ? "destructive" : "outline"}
+                onClick={() => setAdjustType("debit")}
+                className="flex-1 text-xs"
+              >
+                Debit (-)
+              </Button>
+            </div>
+            <div>
+              <Label className="text-xs">Amount (NPR)</Label>
+              <Input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={adjustAmount}
+                onChange={(e) => setAdjustAmount(e.target.value)}
+                placeholder="1000.00"
+                className="h-8 text-xs mt-1"
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Reason *</Label>
+              <Input
+                value={adjustReason}
+                onChange={(e) => setAdjustReason(e.target.value)}
+                placeholder="Settlement / Manual adjustment"
+                className="h-8 text-xs mt-1"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" size="sm" onClick={() => setAdjustOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                disabled={!adjustAmount || !adjustReason.trim() || adjustMutation.isPending}
+                onClick={() => adjustMutation.mutate()}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white"
+              >
+                {adjustMutation.isPending ? "Saving..." : "Apply Adjustment"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* DOCUMENT PREVIEW MODAL */}
       <Dialog open={Boolean(previewDocUrl)} onOpenChange={(open) => !open && setPreviewDocUrl(null)}>

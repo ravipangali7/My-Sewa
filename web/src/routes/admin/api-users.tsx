@@ -18,6 +18,8 @@ import {
   CheckCircle2,
   X,
   Upload,
+  Trash2,
+  UserPlus,
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
@@ -81,6 +83,54 @@ export function AdminApiUsersPage() {
 
   // Add / Select API Partner Modal State
   const [partnerModalOpen, setPartnerModalOpen] = useState(false);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    phone: "",
+    password: "",
+    first_name: "",
+    last_name: "",
+    email: "",
+    business_name: "",
+    pan_no: "",
+    company_registration_no: "",
+    can_api_payin: true,
+    can_api_payout: true,
+    is_ggr_user: false,
+    api_webhook_url: "",
+  });
+
+  const createPartnerMutation = useMutation({
+    mutationFn: () => apiClient.adminCreateApiPartner(createForm),
+    onSuccess: (res) => {
+      toast.success(res.message || "API Partner created");
+      setCreateModalOpen(false);
+      setCreateForm({
+        phone: "",
+        password: "",
+        first_name: "",
+        last_name: "",
+        email: "",
+        business_name: "",
+        pan_no: "",
+        company_registration_no: "",
+        can_api_payin: true,
+        can_api_payout: true,
+        is_ggr_user: false,
+        api_webhook_url: "",
+      });
+      queryClient.invalidateQueries({ queryKey: ["admin", "api-users"] });
+    },
+    onError: (err: Error) => toast.error(err.message || "Failed to create API Partner"),
+  });
+
+  const deletePartnerMutation = useMutation({
+    mutationFn: (id: number) => apiClient.adminDeleteApiPartner(id),
+    onSuccess: (res) => {
+      toast.success(res.message || "API Partner removed");
+      queryClient.invalidateQueries({ queryKey: ["admin", "api-users"] });
+    },
+    onError: (err: Error) => toast.error(err.message || "Failed to remove API Partner"),
+  });
   const [candidateSearch, setCandidateSearch] = useState("");
   const [selectedCandidate, setSelectedCandidate] = useState<{
     id: number;
@@ -311,17 +361,28 @@ export function AdminApiUsersPage() {
         </div>
 
         {!isPureShareholder && (
-          <Button
-            size="sm"
-            onClick={() => {
-              resetModalForm();
-              setPartnerModalOpen(true);
-            }}
-            className="h-8 rounded-sm text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-2xs shrink-0"
-          >
-            <Plus className="h-3.5 w-3.5 mr-1" />
-            Register / Select API Partner
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setCreateModalOpen(true)}
+              className="h-8 rounded-sm text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-semibold"
+            >
+              <UserPlus className="h-3.5 w-3.5 mr-1" />
+              Create New Partner
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                resetModalForm();
+                setPartnerModalOpen(true);
+              }}
+              className="h-8 rounded-sm text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-2xs shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              Select Existing User
+            </Button>
+          </div>
         )}
       </div>
 
@@ -554,12 +615,29 @@ export function AdminApiUsersPage() {
 
                     {/* Actions Column */}
                     <TableCell className="text-right">
-                      <Button asChild size="sm" variant="outline" className="h-7 text-xs border-slate-200">
-                        <Link to="/admin/api-users/$userId" params={{ userId: String(u.id) }}>
-                          <Eye className="size-3.5 mr-1 text-slate-600" />
-                          Manage & KYC
-                        </Link>
-                      </Button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button asChild size="sm" variant="outline" className="h-7 text-xs border-slate-200">
+                          <Link to="/admin/api-users/$userId" params={{ userId: String(u.id) }}>
+                            <Eye className="size-3.5 mr-1 text-slate-600" />
+                            View & Edit
+                          </Link>
+                        </Button>
+                        {!isPureShareholder && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2 text-xs border-red-200 text-red-600 hover:bg-red-50"
+                            disabled={deletePartnerMutation.isPending}
+                            onClick={() => {
+                              if (window.confirm(`Remove API Partner access for ${u.business_name || u.phone}?`)) {
+                                deletePartnerMutation.mutate(u.id);
+                              }
+                            }}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -570,6 +648,130 @@ export function AdminApiUsersPage() {
       />
 
       {/* MODAL: REGISTER / SELECT API PARTNER */}
+      <Dialog open={createModalOpen} onOpenChange={setCreateModalOpen}>
+        <DialogContent className="sm:max-w-lg bg-white border-slate-200 shadow-xl rounded-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-1.5 text-slate-900 font-bold text-base">
+              <UserPlus className="size-4 text-emerald-600" />
+              Create New API Partner
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Creates a new MySewa account with API Partner access and generates an API key immediately.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 py-2">
+            <div>
+              <Label className="text-xs">Phone *</Label>
+              <Input
+                value={createForm.phone}
+                onChange={(e) => setCreateForm((f) => ({ ...f, phone: e.target.value }))}
+                placeholder="98XXXXXXXX"
+                className="h-8 text-xs mt-1"
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Password *</Label>
+              <Input
+                type="password"
+                value={createForm.password}
+                onChange={(e) => setCreateForm((f) => ({ ...f, password: e.target.value }))}
+                placeholder="Min 6 chars"
+                className="h-8 text-xs mt-1"
+              />
+            </div>
+            <div>
+              <Label className="text-xs">First Name</Label>
+              <Input
+                value={createForm.first_name}
+                onChange={(e) => setCreateForm((f) => ({ ...f, first_name: e.target.value }))}
+                className="h-8 text-xs mt-1"
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Last Name</Label>
+              <Input
+                value={createForm.last_name}
+                onChange={(e) => setCreateForm((f) => ({ ...f, last_name: e.target.value }))}
+                className="h-8 text-xs mt-1"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <Label className="text-xs">Business Name</Label>
+              <Input
+                value={createForm.business_name}
+                onChange={(e) => setCreateForm((f) => ({ ...f, business_name: e.target.value }))}
+                className="h-8 text-xs mt-1"
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Email</Label>
+              <Input
+                type="email"
+                value={createForm.email}
+                onChange={(e) => setCreateForm((f) => ({ ...f, email: e.target.value }))}
+                className="h-8 text-xs mt-1"
+              />
+            </div>
+            <div>
+              <Label className="text-xs">PAN No</Label>
+              <Input
+                value={createForm.pan_no}
+                onChange={(e) => setCreateForm((f) => ({ ...f, pan_no: e.target.value }))}
+                className="h-8 text-xs mt-1"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <Label className="text-xs">Webhook URL</Label>
+              <Input
+                value={createForm.api_webhook_url}
+                onChange={(e) => setCreateForm((f) => ({ ...f, api_webhook_url: e.target.value }))}
+                placeholder="https://partner.example.com/webhook"
+                className="h-8 text-xs mt-1"
+              />
+            </div>
+            <div className="sm:col-span-2 flex flex-wrap gap-4 pt-1">
+              <label className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={createForm.can_api_payin}
+                  onChange={(e) => setCreateForm((f) => ({ ...f, can_api_payin: e.target.checked }))}
+                />
+                Pay In (Deposit)
+              </label>
+              <label className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={createForm.can_api_payout}
+                  onChange={(e) => setCreateForm((f) => ({ ...f, can_api_payout: e.target.checked }))}
+                />
+                Pay Out (Withdraw)
+              </label>
+              <label className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={createForm.is_ggr_user}
+                  onChange={(e) => setCreateForm((f) => ({ ...f, is_ggr_user: e.target.checked }))}
+                />
+                GGR Gaming
+              </label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setCreateModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={!createForm.phone || !createForm.password || createPartnerMutation.isPending}
+              onClick={() => createPartnerMutation.mutate()}
+              className="bg-emerald-600 hover:bg-emerald-500 text-white"
+            >
+              {createPartnerMutation.isPending ? "Creating..." : "Create Partner"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={partnerModalOpen} onOpenChange={setPartnerModalOpen}>
         <DialogContent className="sm:max-w-xl bg-white border-slate-200 shadow-xl rounded-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>

@@ -1345,6 +1345,19 @@ class WalletTransfer(models.Model):
     recipient_balance_after = models.DecimalField(max_digits=12, decimal_places=2)
     charge = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
     total_debited = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+    is_check = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text='Super Admin verification flag for API transactions.',
+    )
+    checked_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='checked_wallet_transfers',
+    )
+    checked_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -1922,6 +1935,32 @@ class Deposit(models.Model):
         default='',
         help_text='Last developer webhook delivery error (truncated).',
     )
+    customer_phone = models.CharField(
+        max_length=30,
+        blank=True,
+        default='',
+        db_index=True,
+        help_text='Real end-customer phone number for API payin deposits.',
+    )
+    customer_name = models.CharField(
+        max_length=120,
+        blank=True,
+        default='',
+        help_text='Real end-customer name for API payin deposits.',
+    )
+    is_check = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text='Super Admin verification flag for API transactions.',
+    )
+    checked_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='checked_deposits',
+    )
+    checked_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -2086,6 +2125,32 @@ class BankTransferTransaction(models.Model):
         db_index=True,
         help_text='Client-supplied idempotency/reference for API bank transfers.',
     )
+    customer_phone = models.CharField(
+        max_length=30,
+        blank=True,
+        default='',
+        db_index=True,
+        help_text='Real end-customer phone number for API bank payouts.',
+    )
+    customer_name = models.CharField(
+        max_length=120,
+        blank=True,
+        default='',
+        help_text='Real end-customer name for API bank payouts.',
+    )
+    is_check = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text='Super Admin verification flag for API transactions.',
+    )
+    checked_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='checked_bank_transfers',
+    )
+    checked_at = models.DateTimeField(null=True, blank=True)
     provider_response = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

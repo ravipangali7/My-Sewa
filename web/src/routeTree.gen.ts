@@ -14,6 +14,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminApiPortalRouteImport } from './routes/admin/api-portal'
 import { Route as AdminApiUsersRouteImport } from './routes/admin/api-users'
 import { Route as AdminCommissionChargeRouteImport } from './routes/admin/commission-charge'
 import { Route as AdminCommissionHistoryRouteImport } from './routes/admin/commission-history'
@@ -73,6 +74,8 @@ import { Route as DealerPushBalanceRouteImport } from './routes/dealer/push-bala
 import { Route as DealerReportsRouteImport } from './routes/dealer/reports'
 import { Route as DealerSubAgentsRouteImport } from './routes/dealer/sub-agents'
 import { Route as DealerTransactionsRouteImport } from './routes/dealer/transactions'
+import { Route as AdminApiPortalReportsRouteImport } from './routes/admin/api-portal_.reports'
+import { Route as AdminApiPortalTransactionsRouteImport } from './routes/admin/api-portal_.transactions'
 import { Route as AdminApiUsersUserIdRouteImport } from './routes/admin/api-users_.$userId'
 import { Route as AdminCommunityElectricityCommunityElectricityIdRouteImport } from './routes/admin/community-electricity_.$communityElectricityId'
 import { Route as AdminDataTopupsDataTopupIdRouteImport } from './routes/admin/data-topups_.$dataTopupId'
@@ -121,6 +124,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/admin/',
   path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminApiPortalRoute = AdminApiPortalRouteImport.update({
+  id: '/admin/api-portal',
+  path: '/admin/api-portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminApiUsersRoute = AdminApiUsersRouteImport.update({
@@ -419,6 +427,17 @@ const DealerTransactionsRoute = DealerTransactionsRouteImport.update({
   path: '/dealer/transactions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminApiPortalReportsRoute = AdminApiPortalReportsRouteImport.update({
+  id: '/admin/api-portal_/reports',
+  path: '/admin/api-portal/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminApiPortalTransactionsRoute =
+  AdminApiPortalTransactionsRouteImport.update({
+    id: '/admin/api-portal_/transactions',
+    path: '/admin/api-portal/transactions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminApiUsersUserIdRoute = AdminApiUsersUserIdRouteImport.update({
   id: '/admin/api-users_/$userId',
   path: '/admin/api-users/$userId',
@@ -550,6 +569,7 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/admin/api-portal': typeof AdminApiPortalRoute
   '/admin/api-users': typeof AdminApiUsersRoute
   '/admin/commission-charge': typeof AdminCommissionChargeRoute
   '/admin/commission-history': typeof AdminCommissionHistoryRoute
@@ -610,6 +630,8 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/dealer/': typeof DealerIndexRoute
+  '/admin/api-portal/reports': typeof AdminApiPortalReportsRoute
+  '/admin/api-portal/transactions': typeof AdminApiPortalTransactionsRoute
   '/admin/api-users/$userId': typeof AdminApiUsersUserIdRoute
   '/admin/community-electricity/$communityElectricityId': typeof AdminCommunityElectricityCommunityElectricityIdRoute
   '/admin/data-topups/$dataTopupId': typeof AdminDataTopupsDataTopupIdRoute
@@ -640,6 +662,7 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/admin/api-portal': typeof AdminApiPortalRoute
   '/admin/api-users': typeof AdminApiUsersRoute
   '/admin/commission-charge': typeof AdminCommissionChargeRoute
   '/admin/commission-history': typeof AdminCommissionHistoryRoute
@@ -700,6 +723,8 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/app': typeof AppIndexRoute
   '/dealer': typeof DealerIndexRoute
+  '/admin/api-portal/reports': typeof AdminApiPortalReportsRoute
+  '/admin/api-portal/transactions': typeof AdminApiPortalTransactionsRoute
   '/admin/api-users/$userId': typeof AdminApiUsersUserIdRoute
   '/admin/community-electricity/$communityElectricityId': typeof AdminCommunityElectricityCommunityElectricityIdRoute
   '/admin/data-topups/$dataTopupId': typeof AdminDataTopupsDataTopupIdRoute
@@ -731,6 +756,7 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/admin/api-portal': typeof AdminApiPortalRoute
   '/admin/api-users': typeof AdminApiUsersRoute
   '/admin/commission-charge': typeof AdminCommissionChargeRoute
   '/admin/commission-history': typeof AdminCommissionHistoryRoute
@@ -791,6 +817,8 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/dealer/': typeof DealerIndexRoute
+  '/admin/api-portal_/reports': typeof AdminApiPortalReportsRoute
+  '/admin/api-portal_/transactions': typeof AdminApiPortalTransactionsRoute
   '/admin/api-users_/$userId': typeof AdminApiUsersUserIdRoute
   '/admin/community-electricity_/$communityElectricityId': typeof AdminCommunityElectricityCommunityElectricityIdRoute
   '/admin/data-topups_/$dataTopupId': typeof AdminDataTopupsDataTopupIdRoute
@@ -823,6 +851,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/register'
+    | '/admin/api-portal'
     | '/admin/api-users'
     | '/admin/commission-charge'
     | '/admin/commission-history'
@@ -883,6 +912,8 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/app/'
     | '/dealer/'
+    | '/admin/api-portal/reports'
+    | '/admin/api-portal/transactions'
     | '/admin/api-users/$userId'
     | '/admin/community-electricity/$communityElectricityId'
     | '/admin/data-topups/$dataTopupId'
@@ -913,6 +944,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/register'
+    | '/admin/api-portal'
     | '/admin/api-users'
     | '/admin/commission-charge'
     | '/admin/commission-history'
@@ -973,6 +1005,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/dealer'
+    | '/admin/api-portal/reports'
+    | '/admin/api-portal/transactions'
     | '/admin/api-users/$userId'
     | '/admin/community-electricity/$communityElectricityId'
     | '/admin/data-topups/$dataTopupId'
@@ -1003,6 +1037,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/register'
+    | '/admin/api-portal'
     | '/admin/api-users'
     | '/admin/commission-charge'
     | '/admin/commission-history'
@@ -1063,6 +1098,8 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/app/'
     | '/dealer/'
+    | '/admin/api-portal_/reports'
+    | '/admin/api-portal_/transactions'
     | '/admin/api-users_/$userId'
     | '/admin/community-electricity_/$communityElectricityId'
     | '/admin/data-topups_/$dataTopupId'
@@ -1094,6 +1131,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
+  AdminApiPortalRoute: typeof AdminApiPortalRoute
   AdminApiUsersRoute: typeof AdminApiUsersRoute
   AdminCommissionChargeRoute: typeof AdminCommissionChargeRoute
   AdminCommissionHistoryRoute: typeof AdminCommissionHistoryRoute
@@ -1154,6 +1192,8 @@ export interface RootRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   AppIndexRoute: typeof AppIndexRoute
   DealerIndexRoute: typeof DealerIndexRoute
+  AdminApiPortalReportsRoute: typeof AdminApiPortalReportsRoute
+  AdminApiPortalTransactionsRoute: typeof AdminApiPortalTransactionsRoute
   AdminApiUsersUserIdRoute: typeof AdminApiUsersUserIdRoute
   AdminCommunityElectricityCommunityElectricityIdRoute: typeof AdminCommunityElectricityCommunityElectricityIdRoute
   AdminDataTopupsDataTopupIdRoute: typeof AdminDataTopupsDataTopupIdRoute
@@ -1215,6 +1255,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/api-portal': {
+      id: '/admin/api-portal'
+      path: '/admin/api-portal'
+      fullPath: '/admin/api-portal'
+      preLoaderRoute: typeof AdminApiPortalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/api-users': {
@@ -1630,6 +1677,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DealerTransactionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/api-portal_/reports': {
+      id: '/admin/api-portal_/reports'
+      path: '/admin/api-portal/reports'
+      fullPath: '/admin/api-portal/reports'
+      preLoaderRoute: typeof AdminApiPortalReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/api-portal_/transactions': {
+      id: '/admin/api-portal_/transactions'
+      path: '/admin/api-portal/transactions'
+      fullPath: '/admin/api-portal/transactions'
+      preLoaderRoute: typeof AdminApiPortalTransactionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/api-users_/$userId': {
       id: '/admin/api-users_/$userId'
       path: '/admin/api-users/$userId'
@@ -1806,6 +1867,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
+  AdminApiPortalRoute: AdminApiPortalRoute,
   AdminApiUsersRoute: AdminApiUsersRoute,
   AdminCommissionChargeRoute: AdminCommissionChargeRoute,
   AdminCommissionHistoryRoute: AdminCommissionHistoryRoute,
@@ -1866,6 +1928,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   AppIndexRoute: AppIndexRoute,
   DealerIndexRoute: DealerIndexRoute,
+  AdminApiPortalReportsRoute: AdminApiPortalReportsRoute,
+  AdminApiPortalTransactionsRoute: AdminApiPortalTransactionsRoute,
   AdminApiUsersUserIdRoute: AdminApiUsersUserIdRoute,
   AdminCommunityElectricityCommunityElectricityIdRoute:
     AdminCommunityElectricityCommunityElectricityIdRoute,

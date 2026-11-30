@@ -96,7 +96,6 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Directory & Partners",
     items: [
       { to: "/admin/users", label: "User Directory", icon: Users },
-      { to: "/admin/api-users", label: "Developer API (Partners)", icon: KeyRound },
       { to: "/admin/shareholders", label: "Shareholder Revenue", icon: Coins },
       { to: "/admin/dealers", label: "Dealer Directory", icon: Handshake },
       { to: "/admin/hierarchy", label: "Dealer Hierarchy", icon: GitBranch },
@@ -141,6 +140,25 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+const API_PARTNER_NAV_GROUPS: NavGroup[] = [
+  {
+    id: "api-overview",
+    title: "API Portal Overview",
+    items: [
+      { to: "/admin/api-portal", label: "API Dashboard", icon: LayoutDashboard },
+      { to: "/admin/api-portal/reports", label: "API Reports", icon: BarChart3 },
+    ],
+  },
+  {
+    id: "api-ops",
+    title: "Partners & Transactions",
+    items: [
+      { to: "/admin/api-users", label: "API Partners", icon: KeyRound },
+      { to: "/admin/api-portal/transactions", label: "API Transactions", icon: History },
+    ],
+  },
+];
+
 const SHAREHOLDER_NAV_GROUPS: NavGroup[] = [
   {
     id: "shareholder-portal",
@@ -160,14 +178,21 @@ const ADMIN_BOTTOM_TABS = [
   { to: "/admin/settings", label: "Settings", icon: SettingsIcon },
 ] as const;
 
+const API_PARTNER_BOTTOM_TABS = [
+  { to: "/admin/api-portal", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/admin/api-users", label: "Partners", icon: KeyRound },
+  { to: "/admin/api-portal/transactions", label: "Txns", icon: History },
+  { to: "/admin/api-portal/reports", label: "Reports", icon: BarChart3 },
+] as const;
+
 const SHAREHOLDER_BOTTOM_TABS = [
   { to: "/admin/shareholders", label: "Equity Portal", icon: Coins },
   { to: "/admin/api-users", label: "API Partners", icon: KeyRound },
 ] as const;
 
 function isNavActive(pathname: string, to: string) {
-  if (to === "/admin") {
-    return pathname === "/admin" || pathname === "/admin/";
+  if (to === "/admin" || to === "/admin/api-portal") {
+    return pathname === to || pathname === `${to}/`;
   }
   if (to === "/admin/statement") {
     return (
@@ -386,7 +411,14 @@ export function AdminShell({
     ? "Staff Admin"
     : "Admin";
 
-  const activeNavGroups = isPureShareholder ? SHAREHOLDER_NAV_GROUPS : NAV_GROUPS;
+  const isApiPortal =
+    pathname.startsWith("/admin/api-portal") || pathname.startsWith("/admin/api-users");
+
+  const activeNavGroups = isPureShareholder
+    ? SHAREHOLDER_NAV_GROUPS
+    : isApiPortal
+    ? API_PARTNER_NAV_GROUPS
+    : NAV_GROUPS;
 
   const closeDrawer = () => setDrawerOpen(false);
 
@@ -463,7 +495,11 @@ export function AdminShell({
     </Link>
   );
 
-  const bottomTabs = isShareholder ? SHAREHOLDER_BOTTOM_TABS : ADMIN_BOTTOM_TABS;
+  const bottomTabs = isShareholder
+    ? SHAREHOLDER_BOTTOM_TABS
+    : isApiPortal
+    ? API_PARTNER_BOTTOM_TABS
+    : ADMIN_BOTTOM_TABS;
 
   return (
     <div
@@ -565,6 +601,42 @@ export function AdminShell({
                   )}
                 </div>
                 <div className="ml-auto flex shrink-0 items-center gap-2">
+                  {!isPureShareholder && (
+                    <div
+                      role="group"
+                      aria-label="Admin Portal Switch"
+                      className="inline-flex items-center rounded-sm border border-slate-200 bg-slate-100 p-0.5 shadow-2xs"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isApiPortal) navigate({ to: "/admin" });
+                        }}
+                        className={cn(
+                          "rounded-xs px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer",
+                          !isApiPortal
+                            ? "bg-white text-slate-900 shadow-2xs"
+                            : "text-slate-600 hover:text-slate-900",
+                        )}
+                      >
+                        Normal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!isApiPortal) navigate({ to: "/admin/api-portal" });
+                        }}
+                        className={cn(
+                          "rounded-xs px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer",
+                          isApiPortal
+                            ? "bg-emerald-600 text-white shadow-2xs"
+                            : "text-slate-600 hover:text-slate-900",
+                        )}
+                      >
+                        API Partner
+                      </button>
+                    </div>
+                  )}
                   <Link
                     to="/admin/support-chat"
                     aria-label="Support Chat"

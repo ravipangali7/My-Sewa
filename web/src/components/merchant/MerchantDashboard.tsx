@@ -942,8 +942,9 @@ export function MerchantDashboard({ initialTab = "overview" }: MerchantDashboard
  <tr>
  <th className="p-2.5">Date & Time</th>
  <th className="p-2.5">Type</th>
+ <th className="p-2.5">Customer</th>
  <th className="p-2.5">Amount</th>
- <th className="p-2.5">Balance After</th>
+ <th className="p-2.5">Before → After</th>
  <th className="p-2.5">Reference</th>
  <th className="p-2.5">Notes</th>
  </tr>
@@ -974,6 +975,11 @@ export function MerchantDashboard({ initialTab = "overview" }: MerchantDashboard
  {t.type_label}
  </span>
  </td>
+ <td className="p-2.5">
+ <div className="font-mono font-semibold text-slate-800">{(t as any).customer_phone || "—"}</div>
+ {(t as any).customer_name ? <div className="text-[11px] text-slate-500">{(t as any).customer_name}</div> : null}
+ {(t as any).bank_name ? <div className="text-[10px] text-slate-400">{(t as any).bank_name} · {(t as any).account_number}</div> : null}
+ </td>
  <td
  className={`p-2.5 font-mono font-bold ${
  t.txn_type === "withdraw" || t.txn_type === "transfer" || String(t.amount).startsWith("-") || Number(t.amount) < 0 ? "text-red-500" : "text-emerald-600"
@@ -981,7 +987,9 @@ export function MerchantDashboard({ initialTab = "overview" }: MerchantDashboard
  >
  {t.txn_type === "withdraw" || t.txn_type === "transfer" || String(t.amount).startsWith("-") || Number(t.amount) < 0 ? (String(t.amount).startsWith("-") ? t.amount : `-${t.amount}`) : (String(t.amount).startsWith("+") ? t.amount : `+${t.amount}`)}
  </td>
- <td className="p-2.5 font-mono">{t.balance_after}</td>
+ <td className="p-2.5 font-mono text-[11px] text-slate-600">
+ {(t as any).balance_before ? `${(t as any).balance_before} → ` : ""}{t.balance_after || "—"}
+ </td>
  <td className="p-2.5 font-mono text-slate-500">{t.reference}</td>
  <td className="p-2.5 text-slate-500 max-w-xs truncate">{t.notes}</td>
  </tr>
@@ -2271,8 +2279,9 @@ console.log(await res.json());`}
  <tr>
  <th className="p-2.5">Date & Time</th>
  <th className="p-2.5">Type</th>
+ <th className="p-2.5">Customer</th>
  <th className="p-2.5">Amount</th>
- <th className="p-2.5">Balance After</th>
+ <th className="p-2.5">Before → After</th>
  <th className="p-2.5">Reference</th>
  <th className="p-2.5">Notes</th>
  </tr>
@@ -2303,6 +2312,11 @@ console.log(await res.json());`}
  {t.type_label}
  </span>
  </td>
+ <td className="p-2.5">
+ <div className="font-mono font-semibold text-slate-800">{(t as any).customer_phone || "—"}</div>
+ {(t as any).customer_name ? <div className="text-[11px] text-slate-500">{(t as any).customer_name}</div> : null}
+ {(t as any).bank_name ? <div className="text-[10px] text-slate-400">{(t as any).bank_name} · {(t as any).account_number}</div> : null}
+ </td>
  <td
  className={`p-2.5 font-mono font-bold ${
  t.txn_type === "withdraw" || t.txn_type === "transfer" || String(t.amount).startsWith("-") || Number(t.amount) < 0 ? "text-red-500" : "text-emerald-600"
@@ -2310,7 +2324,9 @@ console.log(await res.json());`}
  >
  {t.txn_type === "withdraw" || t.txn_type === "transfer" || String(t.amount).startsWith("-") || Number(t.amount) < 0 ? (String(t.amount).startsWith("-") ? t.amount : `-${t.amount}`) : (String(t.amount).startsWith("+") ? t.amount : `+${t.amount}`)}
  </td>
- <td className="p-2.5 font-mono">{t.balance_after}</td>
+ <td className="p-2.5 font-mono text-[11px] text-slate-600">
+ {(t as any).balance_before ? `${(t as any).balance_before} → ` : ""}{t.balance_after || "—"}
+ </td>
  <td className="p-2.5 font-mono text-slate-500">{t.reference}</td>
  <td className="p-2.5 text-slate-500 max-w-xs truncate">{t.notes}</td>
  </tr>

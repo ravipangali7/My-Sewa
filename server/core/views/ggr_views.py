@@ -176,20 +176,31 @@ def user_ggr_dashboard(request):
     ).select_related('user').order_by('-created_at')[:50]
     for d in merchant_deposits:
         type_lbl = 'API Payin Deposit' if d.source == Deposit.SOURCE_API else 'Wallet Deposit'
-        payer_phone = getattr(d.user, 'phone', '') if (d.user and d.user != user) else ''
+        raw_p = d.provider_payload if isinstance(d.provider_payload, dict) else {}
+        cust = raw_p.get('customer') if isinstance(raw_p.get('customer'), dict) else {}
+        cust_phone = str(d.customer_phone or cust.get('phone') or '').strip()
+        cust_name = str(d.customer_name or cust.get('name') or '').strip()
+        cust_email = str(cust.get('email') or '').strip()
+        payer_phone = cust_phone or (getattr(d.user, 'phone', '') if (d.user and d.user != user) else '')
         notes = (
-            f"Payin received from {payer_phone}" if payer_phone
+            f"Payin from {cust_name + ' (' + payer_phone + ')' if cust_name and payer_phone else (payer_phone or cust_name)}"
+            if (payer_phone or cust_name)
             else (d.note or f"Deposit via {d.bank_name or d.provider}")
         )
+        bal_before = str(d.balance_before) if d.balance_before is not None else ''
         bal_after = str(d.balance_after) if d.balance_after is not None else (
-            str((d.provider_payload or {}).get('merchant_balance_after', ''))
+            str(raw_p.get('merchant_balance_after', ''))
         )
         all_txns.append({
             'id': f"dep-{d.id}",
             'txn_type': 'deposit',
             'type_label': type_lbl,
             'amount': str(d.amount),
+            'balance_before': bal_before,
             'balance_after': bal_after,
+            'customer_phone': cust_phone or payer_phone,
+            'customer_name': cust_name,
+            'customer_email': cust_email,
             'reference': d.client_reference or d.purchase_order_identifier or f"DEP-{d.id}",
             'notes': notes,
             'status': d.status,
@@ -207,9 +218,14 @@ def user_ggr_dashboard(request):
             'txn_type': 'withdraw',
             'type_label': 'Bank Payout (Withdraw)',
             'amount': str(w.amount),
-            'balance_after': str(w.balance_after or ''),
+            'balance_before': str(w.balance_before) if w.balance_before is not None else '',
+            'balance_after': str(w.balance_after) if w.balance_after is not None else '',
+            'customer_phone': w.customer_phone or '',
+            'customer_name': w.customer_name or w.destination_acc_name or '',
+            'bank_name': w.destination_bank_name or w.destination_bank or '',
+            'account_number': w.destination_acc_no or '',
             'reference': w.client_reference or w.merchant_txn_id or f"WTH-{w.id}",
-            'notes': f"Payout to {w.destination_bank_name or 'Bank'} ({w.destination_acc_no})",
+            'notes': f"Payout to {w.destination_acc_name} ({w.destination_bank_name or w.destination_bank} · {w.destination_acc_no})",
             'status': w.status,
             'created_at_dt': w.created_at,
             'created_at': w.created_at.isoformat(),
@@ -218,16 +234,25 @@ def user_ggr_dashboard(request):
     # 3. API Fund Transfers
     fund_transfers = ApiFundTransferLog.objects.filter(
         user=user
-    ).order_by('-created_at')[:50]
+    ).select_related('wallet_transfer', 'wallet_transfer__recipient').order_by('-created_at')[:50]
     for f in fund_transfers:
+        wt = getattr(f, 'wallet_transfer', None)
+        recip = getattr(wt, 'recipient', None) if wt else None
+        recip_name = (
+            f"{getattr(recip, 'first_name', '')} {getattr(recip, 'last_name', '')}".strip()
+            if recip else ''
+        )
         all_txns.append({
             'id': f"trans-{f.id}",
             'txn_type': 'transfer',
             'type_label': 'API Fund Transfer',
             'amount': str(f.amount) if f.amount is not None else '0.00',
-            'balance_after': '',
+            'balance_before': str(wt.sender_balance_before) if wt and wt.sender_balance_before is not None else '',
+            'balance_after': str(wt.sender_balance_after) if wt and wt.sender_balance_after is not None else '',
+            'customer_phone': f.receiver or (getattr(recip, 'phone', '') if recip else ''),
+            'customer_name': recip_name,
             'reference': f.reference or f.transaction_id or f"TXN-{f.id}",
-            'notes': f"Transfer to {f.receiver}",
+            'notes': f"Transfer to {recip_name + ' (' + f.receiver + ')' if recip_name else f.receiver}",
             'status': f.status,
             'created_at_dt': f.created_at,
             'created_at': f.created_at.isoformat(),

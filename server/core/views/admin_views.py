@@ -283,6 +283,23 @@ def _daily_volume(qs, start, end, success_status='success'):
     return {d: _money(by_day.get(d, 0)) for d in days}
 
 
+def _normal_deposits_qs():
+    return Deposit.objects.exclude(
+        Q(source=Deposit.SOURCE_API) | Q(user__is_api_user=True) | Q(initiated_by__is_api_user=True)
+    )
+
+
+def _normal_transfers_qs():
+    return BankTransferTransaction.objects.exclude(
+        Q(source=BankTransferTransaction.SOURCE_API) | Q(user__is_api_user=True)
+    )
+
+
+def _normal_users_qs(qs=None):
+    base = qs if qs is not None else User.objects.all()
+    return base.exclude(Q(is_api_user=True) | Q(is_ggr_user=True) | Q(can_api_payin=True))
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated, IsStaffUser])
 def admin_reports(request):
@@ -300,13 +317,13 @@ def admin_reports(request):
         start = end - timedelta(days=365)
         day_count = 366
 
-    deposits_qs = _apply_created_range(Deposit.objects.all(), start, end)
+    deposits_qs = _apply_created_range(_normal_deposits_qs(), start, end)
     topups_qs = _apply_created_range(TopupTransaction.objects.all(), start, end)
-    transfers_qs = _apply_created_range(BankTransferTransaction.objects.all(), start, end)
+    transfers_qs = _apply_created_range(_normal_transfers_qs(), start, end)
     remittances_qs = _apply_created_range(RemittanceTransaction.objects.all(), start, end)
     internet_qs = _apply_created_range(InternetBillTransaction.objects.all(), start, end)
     datapack_qs = _apply_created_range(DataPackTransaction.objects.all(), start, end)
-    users_qs = User.objects.filter(date_joined__date__gte=start, date_joined__date__lte=end)
+    users_qs = _normal_users_qs().filter(date_joined__date__gte=start, date_joined__date__lte=end)
 
     categories = {
         'deposits': {
@@ -351,12 +368,14 @@ def admin_reports(request):
         + categories['data_packs']['success_volume']
     )
 
-    wallet_float = Wallet.objects.aggregate(total=Sum('balance'))['total'] or Decimal('0.00')
+    wallet_float = Wallet.objects.exclude(
+        Q(user__is_api_user=True) | Q(user__is_ggr_user=True) | Q(user__can_api_payin=True)
+    ).aggregate(total=Sum('balance'))['total'] or Decimal('0.00')
 
     # Daily volume series (successful amounts)
-    dep_daily = _daily_volume(Deposit.objects.all(), start, end, 'approved')
+    dep_daily = _daily_volume(_normal_deposits_qs(), start, end, 'approved')
     top_daily = _daily_volume(TopupTransaction.objects.all(), start, end)
-    xfer_daily = _daily_volume(BankTransferTransaction.objects.all(), start, end)
+    xfer_daily = _daily_volume(_normal_transfers_qs(), start, end)
     rem_daily = _daily_volume(RemittanceTransaction.objects.all(), start, end)
     net_daily = _daily_volume(InternetBillTransaction.objects.all(), start, end)
     pack_daily = _daily_volume(DataPackTransaction.objects.all(), start, end)
@@ -516,11 +535,13 @@ def admin_dashboard(request):
     week_start = today - timedelta(days=6)
     month_start = today.replace(day=1)
 
-    total_users = User.objects.count()
-    wallet_float = Wallet.objects.aggregate(total=Sum('balance'))['total'] or Decimal('0.00')
-    pending_count = Deposit.objects.filter(status='pending').count()
+    total_users = _normal_users_qs().count()
+    wallet_float = Wallet.objects.exclude(
+        Q(user__is_api_user=True) | Q(user__is_ggr_user=True) | Q(user__can_api_payin=True)
+    ).aggregate(total=Sum('balance'))['total'] or Decimal('0.00')
+    pending_count = _normal_deposits_qs().filter(status='pending').count()
     topups_today = TopupTransaction.objects.filter(created_at__date=today).count()
-    transfers_today = BankTransferTransaction.objects.filter(created_at__date=today).count()
+    transfers_today = _normal_transfers_qs().filter(created_at__date=today).count()
     try:
         open_statement_issues = StatementDiscrepancy.objects.filter(
             status=StatementDiscrepancy.STATUS_OPEN,
@@ -529,10 +550,10 @@ def admin_dashboard(request):
         # Migration 0024 not applied yet — keep dashboard usable.
         open_statement_issues = 0
 
-    dep_approved = Deposit.objects.filter(status='approved')
+    dep_approved = _normal_deposits_qs().filter(status='approved')
     rem_success = RemittanceTransaction.objects.filter(status='success')
     top_success = TopupTransaction.objects.filter(status='success')
-    xfer_success = BankTransferTransaction.objects.filter(status='success')
+    xfer_success = _normal_transfers_qs().filter(status='success')
     net_success = InternetBillTransaction.objects.filter(status='success')
     pack_success = DataPackTransaction.objects.filter(status='success')
 
@@ -584,7 +605,7 @@ def admin_dashboard(request):
 
     dep_by_day = {
         row['day']: row['total'] or Decimal('0')
-        for row in Deposit.objects.filter(
+        for row in _normal_deposits_qs().filter(
             created_at__date__gte=week_start, status='approved'
         ).annotate(day=TruncDate('created_at')).values('day').annotate(total=Sum('amount'))
     }
@@ -596,7 +617,7 @@ def admin_dashboard(request):
     }
     xfer_by_day = {
         row['day']: row['total'] or Decimal('0')
-        for row in BankTransferTransaction.objects.filter(
+        for row in _normal_transfers_qs().filter(
             created_at__date__gte=week_start, status='success'
         ).annotate(day=TruncDate('created_at')).values('day').annotate(total=Sum('amount'))
     }
@@ -712,7 +733,7 @@ def admin_list_users(request):
             status=status.HTTP_201_CREATED,
         )
 
-    users = users_in_scope(request.user).select_related(
+    users = _normal_users_qs(users_in_scope(request.user)).select_related(
         'wallet', 'assigned_dealer', 'parent_agent', 'assigned_sub_agent', 'dealer_commission_config',
     ).order_by('-date_joined')
     q = (request.query_params.get('q') or '').strip()
@@ -1131,7 +1152,9 @@ def admin_user_report(request, user_id):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated, IsStaffUser])
 def admin_list_wallets(request):
-    wallets = Wallet.objects.select_related('user').order_by('-updated_at')
+    wallets = Wallet.objects.select_related('user').exclude(
+        Q(user__is_api_user=True) | Q(user__is_ggr_user=True) | Q(user__can_api_payin=True)
+    ).order_by('-updated_at')
     q = (request.query_params.get('q') or '').strip()
     start, end = _parse_date_range(request)
 
@@ -1700,6 +1723,18 @@ def admin_transaction_history(request):
 
     def _qs(model, kind, extra_q=None):
         qs = _safe_ledger_qs(model, start, end)
+        if model is Deposit:
+            qs = qs.exclude(
+                Q(source=Deposit.SOURCE_API) | Q(user__is_api_user=True) | Q(initiated_by__is_api_user=True)
+            )
+        elif model is BankTransferTransaction:
+            qs = qs.exclude(
+                Q(source=BankTransferTransaction.SOURCE_API) | Q(user__is_api_user=True)
+            )
+        elif model is WalletTransfer:
+            qs = qs.exclude(
+                Q(source=WalletTransfer.SOURCE_API) | Q(sender__is_api_user=True)
+            )
         qs = _apply_mixed_status(qs, status_filter, kind=kind)
         if q:
             user_q = (
@@ -2130,7 +2165,7 @@ def admin_transaction_history(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated, IsStaffUser])
 def admin_list_deposits(request):
-    qs = Deposit.objects.select_related('user').order_by('-created_at')
+    qs = _normal_deposits_qs().select_related('user').order_by('-created_at')
     q = (request.query_params.get('q') or '').strip()
     start, end = _parse_date_range(request)
     status_filter = request.query_params.get('status')
@@ -2408,7 +2443,7 @@ def admin_get_topup(request, topup_id):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated, IsStaffUser])
 def admin_list_transfers(request):
-    qs = BankTransferTransaction.objects.select_related('user').order_by('-created_at')
+    qs = _normal_transfers_qs().select_related('user').order_by('-created_at')
     q = (request.query_params.get('q') or '').strip()
     start, end = _parse_date_range(request)
     status_filter = request.query_params.get('status')

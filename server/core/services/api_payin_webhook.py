@@ -72,6 +72,14 @@ def build_payin_webhook_payload(deposit: Deposit) -> Dict[str, Any]:
         if str(deposit.transaction_id or '').startswith('pay_')
         else ''
     )
+    raw_payload = deposit.provider_payload if isinstance(deposit.provider_payload, dict) else {}
+    customer = raw_payload.get('customer') if isinstance(raw_payload.get('customer'), dict) else {}
+    customer_phone = str(
+        getattr(deposit, 'customer_phone', '') or customer.get('phone') or ''
+    ).strip()
+    customer_name = str(
+        getattr(deposit, 'customer_name', '') or customer.get('name') or ''
+    ).strip()
     return {
         'event': event,
         'success': status == 'SUCCESS',
@@ -83,6 +91,15 @@ def build_payin_webhook_payload(deposit: Deposit) -> Dict[str, Any]:
         'payment_id': payment_id,
         'session_id': deposit.process_id or '',
         'receiver': getattr(deposit.user, 'phone', '') or '',
+        'customer_phone': customer_phone or getattr(deposit.user, 'phone', '') or '',
+        'customer_name': customer_name,
+        'customer': {
+            'name': customer_name,
+            'email': str(customer.get('email') or '').strip(),
+            'phone': customer_phone or getattr(deposit.user, 'phone', '') or '',
+        },
+        'balance_before': str(deposit.balance_before) if deposit.balance_before is not None else None,
+        'balance_after': str(deposit.balance_after) if deposit.balance_after is not None else None,
         'amount': _amount_out(deposit.amount),
         'currency': deposit.currency or 'NPR',
         'provider': deposit.provider or Deposit.PROVIDER_PAYBRIDGENP,

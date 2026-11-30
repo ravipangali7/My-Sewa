@@ -119,6 +119,21 @@ def _success_payload(deposit: Deposit, reference: str, public: dict | None = Non
     if qr_message:
         payload['qr_message'] = qr_message
     customer = pub.get('customer') if isinstance(pub.get('customer'), dict) else None
+    customer_phone = str(
+        getattr(deposit, 'customer_phone', '') or (customer.get('phone') if customer else '') or ''
+    ).strip()
+    customer_name = str(
+        getattr(deposit, 'customer_name', '') or (customer.get('name') if customer else '') or ''
+    ).strip()
+    payload['customer_phone'] = customer_phone or getattr(deposit.user, 'phone', '') or ''
+    if customer_name:
+        payload['customer_name'] = customer_name
+    payload['balance_before'] = (
+        str(deposit.balance_before) if deposit.balance_before is not None else None
+    )
+    payload['balance_after'] = (
+        str(deposit.balance_after) if deposit.balance_after is not None else None
+    )
     if customer:
         cleaned = {
             key: str(customer.get(key) or '').strip()
@@ -235,9 +250,13 @@ def execute_api_payin(request) -> Response:
 
     if phone_override:
         customer_override['phone'] = phone_override
+    elif raw_receiver:
+        customer_override['phone'] = raw_receiver
 
     # Receiver wallet defaults to the authenticated merchant partner
     receiver_raw = raw_receiver or getattr(partner, 'phone', '')
+    customer_phone_real = str(customer_override.get('phone') or raw_receiver or '').strip()
+    customer_name_real = str(customer_override.get('name') or '').strip()
 
     # Default Direct-QR on MySewa's own page. Opt in to PayBridge's hosted
     # checkout only with mode=hosted.
@@ -575,6 +594,17 @@ def execute_api_payin(request) -> Response:
             except PayBridgeError as exc:
                 raise _PayinFailed(_map_paybridge_error(exc)) from exc
 
+            if customer_phone_real or customer_name_real:
+                update_fields = []
+                if customer_phone_real and deposit.customer_phone != customer_phone_real[:30]:
+                    deposit.customer_phone = customer_phone_real[:30]
+                    update_fields.append('customer_phone')
+                if customer_name_real and deposit.customer_name != customer_name_real[:120]:
+                    deposit.customer_name = customer_name_real[:120]
+                    update_fields.append('customer_name')
+                if update_fields:
+                    deposit.save(update_fields=update_fields + ['updated_at'])
+
             payload = _success_payload(deposit, reference, public)
             record.status = ApiIdempotencyRecord.STATUS_COMPLETED
             record.deposit = deposit
@@ -623,7 +653,7 @@ def execute_api_payin(request) -> Response:
         user=partner,
         request=request,
         reference=reference,
-        receiver=receiver_raw,
+        receiver=customer_phone_real or receiver_raw,
         amount=amount,
         status_value=ApiPayinLog.STATUS_PENDING,
         deposit=deposit,

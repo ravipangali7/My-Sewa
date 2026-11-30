@@ -1,8 +1,12 @@
 """Admin console endpoints for API users, Developer API Partners, and audit logs."""
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
+
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -11,8 +15,12 @@ from rest_framework.response import Response
 from ..models import (
     ApiFundTransferLog,
     ApiPayinLog,
+    BankTransferTransaction,
+    Deposit,
     GgrTransaction,
     GgrWallet,
+    Wallet,
+    WalletAdjustment,
     WalletTransfer,
     _ensure_api_fund_transfer,
 )
@@ -259,7 +267,7 @@ def admin_select_api_partner(request):
     })
 
 
-@api_view(['GET', 'PATCH'])
+@api_view(['GET', 'PATCH', 'DELETE'])
 @permission_classes([IsAuthenticated, IsStaffOrShareholder])
 def admin_api_user_detail(request, user_id):
     _ensure_api_fund_transfer()
@@ -281,6 +289,30 @@ def admin_api_user_detail(request, user_id):
 
     if request.method == 'GET':
         return Response(_api_user_payload(user, request))
+
+    if request.method == 'DELETE':
+        if is_shareholder:
+            return Response(
+                {'error': 'Super Admin or Staff permission required to remove an API Partner.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        user.is_api_user = False
+        user.is_ggr_user = False
+        user.can_api_payin = False
+        user.can_api_payout = False
+        user.api_key = None
+        user.api_key_updated_at = timezone.now()
+        user.save(update_fields=[
+            'is_api_user', 'is_ggr_user', 'can_api_payin', 'can_api_payout',
+            'api_key', 'api_key_updated_at',
+        ])
+        log_security_event(
+            user=request.user,
+            action='api_partner_removed',
+            request=request,
+            details={'target_id': user.pk, 'phone': user.phone},
+        )
+        return Response({'message': 'API Partner removed successfully.'})
 
     if is_shareholder:
         # Shareholders can configure Deposit API and Withdraw API fee percentages per user
@@ -441,6 +473,19 @@ def admin_api_user_detail(request, user_id):
     if update_fields:
         user.save(update_fields=list(set(update_fields)))
 
+    # Optional profile fields for editing an API Partner
+    if not is_shareholder:
+        profile_fields = []
+        for field in ('first_name', 'last_name', 'email'):
+            if field in request.data and request.data.get(field) is not None:
+                setattr(user, field, str(request.data.get(field)).strip())
+                profile_fields.append(field)
+        if 'is_active' in request.data and request.data.get('is_active') is not None:
+            user.is_active = request.data.get('is_active') in (True, 'true', 'True', '1', 1)
+            profile_fields.append('is_active')
+        if profile_fields:
+            user.save(update_fields=profile_fields)
+
     user.refresh_from_db()
     return Response({
         'message': 'API Partner details updated successfully.',
@@ -531,8 +576,84 @@ def admin_api_user_logs(request, user_id):
         if ggr_wallet
         else []
     )
+    deposits = (
+        Deposit.objects.filter(Q(user=user) | Q(initiated_by=user), source=Deposit.SOURCE_API)
+        .select_related('user', 'initiated_by', 'checked_by')
+        .order_by('-created_at')[:200]
+    )
+    bank_transfers = (
+        BankTransferTransaction.objects.filter(user=user, source=BankTransferTransaction.SOURCE_API)
+        .select_related('checked_by')
+        .order_by('-created_at')[:200]
+    )
+    adjustments = (
+        WalletAdjustment.objects.filter(wallet__user=user)
+        .select_related('adjusted_by')
+        .order_by('-created_at')[:100]
+    )
+
+    def _deposit_cust_phone(d):
+        raw_p = d.provider_payload if isinstance(d.provider_payload, dict) else {}
+        cust = raw_p.get('customer') if isinstance(raw_p.get('customer'), dict) else {}
+        return str(d.customer_phone or cust.get('phone') or '').strip()
+
+    def _deposit_cust_name(d):
+        raw_p = d.provider_payload if isinstance(d.provider_payload, dict) else {}
+        cust = raw_p.get('customer') if isinstance(raw_p.get('customer'), dict) else {}
+        return str(d.customer_name or cust.get('name') or '').strip()
 
     return Response({
+        'deposits': [
+            {
+                'id': d.id,
+                'order_id': d.purchase_order_identifier or '',
+                'reference': d.client_reference or d.purchase_order_identifier or '',
+                'customer_phone': _deposit_cust_phone(d) or getattr(d.user, 'phone', ''),
+                'customer_name': _deposit_cust_name(d),
+                'amount': str(d.amount),
+                'balance_before': str(d.balance_before) if d.balance_before is not None else None,
+                'balance_after': str(d.balance_after) if d.balance_after is not None else None,
+                'status': d.status,
+                'provider': d.provider,
+                'is_check': bool(d.is_check),
+                'checked_at': d.checked_at,
+                'created_at': d.created_at,
+            }
+            for d in deposits
+        ],
+        'bank_transfers': [
+            {
+                'id': b.id,
+                'merchant_txn_id': b.merchant_txn_id,
+                'reference': b.client_reference or b.merchant_txn_id,
+                'customer_phone': b.customer_phone or '',
+                'customer_name': b.customer_name or b.destination_acc_name or '',
+                'destination_bank_name': b.destination_bank_name or b.destination_bank,
+                'destination_acc_no': b.destination_acc_no,
+                'amount': str(b.amount),
+                'charge': str(b.charge),
+                'balance_before': str(b.balance_before) if b.balance_before is not None else None,
+                'balance_after': str(b.balance_after) if b.balance_after is not None else None,
+                'status': b.status,
+                'is_check': bool(b.is_check),
+                'checked_at': b.checked_at,
+                'created_at': b.created_at,
+            }
+            for b in bank_transfers
+        ],
+        'wallet_adjustments': [
+            {
+                'id': a.id,
+                'adjustment_type': a.adjustment_type,
+                'amount': str(a.amount),
+                'balance_before': str(a.balance_before),
+                'balance_after': str(a.balance_after),
+                'reason': a.reason,
+                'adjusted_by_phone': getattr(a.adjusted_by, 'phone', None),
+                'created_at': a.created_at,
+            }
+            for a in adjustments
+        ],
         'items': [
             {
                 'id': row.id,
@@ -585,9 +706,160 @@ def admin_api_user_logs(request, user_id):
                 'reference': row.client_reference,
                 'receiver_phone': row.recipient.phone,
                 'amount': str(row.amount),
+                'balance_before': str(row.sender_balance_before),
+                'balance_after': str(row.sender_balance_after),
                 'status': row.status,
+                'is_check': bool(row.is_check),
                 'created_at': row.created_at,
             }
             for row in transfers
         ],
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated, IsStaffUser])
+def admin_create_api_partner(request):
+    """Create a brand-new user account directly as an API Partner."""
+    _ensure_api_fund_transfer()
+    if getattr(request.user, 'role', None) == 'shareholder' and not request.user.is_superuser:
+        return Response({'error': 'Super Admin permission required.'}, status=status.HTTP_403_FORBIDDEN)
+
+    phone = str(request.data.get('phone') or '').strip()
+    password = str(request.data.get('password') or '').strip()
+    if not phone or not password:
+        return Response(
+            {'error': 'Phone and password are required.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if User.objects.filter(phone=phone).exists():
+        return Response(
+            {'error': 'A user with this phone number already exists. Use Select Existing User instead.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    with transaction.atomic():
+        user = User.objects.create_user(
+            phone=phone,
+            password=password,
+            first_name=str(request.data.get('first_name') or '').strip(),
+            last_name=str(request.data.get('last_name') or '').strip(),
+            email=str(request.data.get('email') or '').strip(),
+            role='customer',
+            account_status='active',
+            is_account_approved=True,
+        )
+        Wallet.objects.get_or_create(user=user, defaults={'balance': Decimal('0.00')})
+        user.is_api_user = True
+        user.can_api_payin = request.data.get('can_api_payin', True) in (True, 'true', 'True', '1', 1)
+        user.can_api_payout = request.data.get('can_api_payout', True) in (True, 'true', 'True', '1', 1)
+        user.is_ggr_user = request.data.get('is_ggr_user', False) in (True, 'true', 'True', '1', 1)
+        user.business_name = str(request.data.get('business_name') or '').strip()
+        user.pan_no = str(request.data.get('pan_no') or '').strip()
+        user.company_registration_no = str(request.data.get('company_registration_no') or '').strip()
+        user.citizenship_no = str(request.data.get('citizenship_no') or '').strip()
+        user.api_webhook_url = str(request.data.get('api_webhook_url') or '').strip()
+        user.api_return_url = str(request.data.get('api_return_url') or '').strip()
+        for field in ('api_deposit_percent', 'api_withdraw_percent'):
+            raw_pct = request.data.get(field)
+            if raw_pct not in (None, ''):
+                try:
+                    setattr(user, field, Decimal(str(raw_pct)).quantize(Decimal('0.01')))
+                except (InvalidOperation, ValueError):
+                    pass
+        user.save()
+        enable_api_access(user, generate_if_missing=True)
+
+    log_security_event(
+        user=request.user,
+        action='api_partner_created',
+        request=request,
+        details={'target_id': user.pk, 'phone': user.phone, 'business_name': user.business_name},
+    )
+    return Response(
+        {'message': 'API Partner created successfully.', 'data': _api_user_payload(user, request, reveal_key=True)},
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated, IsStaffUser])
+def admin_api_partner_adjust_balance(request, user_id):
+    """Credit or debit an API Partner's wallet balance directly from the API Partner portal."""
+    if getattr(request.user, 'role', None) == 'shareholder' and not request.user.is_superuser:
+        return Response({'error': 'Super Admin or Staff permission required.'}, status=status.HTTP_403_FORBIDDEN)
+
+    partner = User.objects.filter(pk=user_id).filter(
+        Q(is_api_user=True) | Q(is_ggr_user=True) | Q(can_api_payin=True)
+    ).first()
+    if not partner:
+        return Response({'error': 'API Partner not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+    adj_type = str(request.data.get('adjustment_type') or 'credit').strip().lower()
+    if adj_type not in ('credit', 'debit'):
+        return Response({'error': 'adjustment_type must be credit or debit.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        amount = Decimal(str(request.data.get('amount'))).quantize(Decimal('0.01'))
+    except (InvalidOperation, TypeError, ValueError):
+        return Response({'error': 'Invalid amount.'}, status=status.HTTP_400_BAD_REQUEST)
+    if amount <= Decimal('0.00'):
+        return Response({'error': 'Amount must be greater than zero.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    reason = str(request.data.get('reason') or '').strip()
+    if not reason:
+        return Response({'error': 'Reason is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    with transaction.atomic():
+        wallet, _ = Wallet.objects.select_for_update().get_or_create(
+            user=partner, defaults={'balance': Decimal('0.00')}
+        )
+        before = Decimal(str(wallet.balance or '0.00')).quantize(Decimal('0.01'))
+        if adj_type == 'debit':
+            if before < amount:
+                return Response(
+                    {'error': f'Insufficient wallet balance (Rs. {before}).'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            after = (before - amount).quantize(Decimal('0.01'))
+        else:
+            after = (before + amount).quantize(Decimal('0.01'))
+        wallet.balance = after
+        wallet.save(update_fields=['balance', 'updated_at'])
+
+        adj = WalletAdjustment.objects.create(
+            wallet=wallet,
+            adjustment_type=adj_type,
+            amount=amount,
+            balance_before=before,
+            balance_after=after,
+            reason=reason[:500],
+            adjusted_by=request.user,
+        )
+
+    log_security_event(
+        user=request.user,
+        action='api_partner_balance_adjusted',
+        request=request,
+        details={
+            'partner_id': partner.pk,
+            'type': adj_type,
+            'amount': str(amount),
+            'before': str(before),
+            'after': str(after),
+            'reason': reason[:120],
+        },
+    )
+    return Response({
+        'message': f'Wallet {adj_type}ed by Rs. {amount} successfully.',
+        'balance': str(after),
+        'adjustment': {
+            'id': adj.id,
+            'adjustment_type': adj.adjustment_type,
+            'amount': str(adj.amount),
+            'balance_before': str(adj.balance_before),
+            'balance_after': str(adj.balance_after),
+            'reason': adj.reason,
+            'created_at': adj.created_at,
+        },
     })
